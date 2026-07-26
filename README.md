@@ -17,9 +17,11 @@ Built with **Python + PySide6 (Qt 6)**. No native extensions to compile — the
 only OS-specific bits are a handful of `ctypes` calls to `user32.dll`, and each
 one falls back to a portable path on other platforms.
 
-<img src="assets/packs/dog/pet_idle_0.png" width="120" alt="the dog, idle">
-<img src="assets/packs/cat/pet_idle_0.png" width="120" alt="the cat, idle">
-<img src="assets/packs/parrot/pet_idle_0.png" width="120" alt="the parrot, idle">
+![the dog, the cat and the parrot](docs/pets.png)
+
+<sub>The idle frame of each pack, upscaled with nearest-neighbour — scaling the
+originals in HTML instead would leave a browser to smooth them, which is the
+one thing this project is trying not to do.</sub>
 
 ---
 
