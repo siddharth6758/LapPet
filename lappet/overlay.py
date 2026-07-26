@@ -39,6 +39,11 @@ EAT_DURATION = 2.5
 HOTKEY_FEED = 1
 HOTKEY_TOYS = 2
 
+# Rows in the debug HUD. Needed to size its box before the text is built, so
+# the window mask can be told to let it through; asserted against the real
+# count when it is painted.
+DEBUG_LINES = 6
+
 
 class PetOverlay(QWidget):
     """Renders the pet and turns raw mouse input into pet interactions."""
@@ -305,10 +310,14 @@ class PetOverlay(QWidget):
             return
 
         # Portable fallback: shape the window so only hotspots receive input.
+        # A mask clips painting as well as input, so anything that has to stay
+        # visible must be in it even though nothing there is clickable.
         region = QRegion()
         for r in self._hotspots():
             local = r.translated(-self._geo.x(), -self._geo.y()).toAlignedRect()
             region = region.united(QRegion(local.adjusted(-24, -40, 24, 12)))
+        if self.debug:
+            region = region.united(QRegion(self._debug_rect().toAlignedRect()))
         if self._menu_open:
             region = QRegion(self.rect())
         if self._mask_region is None or region != self._mask_region:
@@ -392,6 +401,16 @@ class PetOverlay(QWidget):
         sprites.draw_centered(p, self.sprites.pixmap("food", size, 1.0), lx, y, size)
         p.setOpacity(1.0)
 
+    def _debug_rect(self) -> QRectF:
+        """Where the HUD sits, in local coordinates.
+
+        Shared with the window mask: on platforms without click-through the
+        window is shaped to the hotspots, and a mask clips painting as well as
+        input, so the HUD has to be let through explicitly or it never appears.
+        """
+        top = 10 + self._top_reserved
+        return QRectF(10, top, 340, 18 * DEBUG_LINES + 14)
+
     def _paint_debug(self, p: QPainter) -> None:
         lines = [
             f"fps {self._fps:4.1f}   scale x{self.time_scale:g}",
@@ -401,11 +420,12 @@ class PetOverlay(QWidget):
             f"toys {list(self.toys)}  food {'yes' if self.food else 'no'}",
             f"click-through {self._click_through is False}",
         ]
+        assert len(lines) == DEBUG_LINES, "DEBUG_LINES is out of step with the HUD"
         p.setFont(QFont("Consolas", 10))
         # Sit below anything reserved at the top, so the control panel does not
         # cover the HUD on a narrow screen.
-        top = 10 + self._top_reserved
-        box = QRectF(10, top, 340, 18 * len(lines) + 14)
+        box = self._debug_rect()
+        top = box.y()
         p.setPen(Qt.NoPen)
         p.setBrush(QColor(0, 0, 0, 150))
         p.drawRoundedRect(box, 8, 8)

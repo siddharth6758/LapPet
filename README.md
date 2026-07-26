@@ -411,7 +411,7 @@ set QT_QPA_PLATFORM=offscreen        # PowerShell: $env:QT_QPA_PLATFORM='offscre
 python -m pytest tests -q
 ```
 
-389 tests covering the vitals, the behaviour tree, every animation frame, the
+393 tests covering the vitals, the behaviour tree, every animation frame, the
 PNG encoder, frame sequencing, the sheet importer, every control-panel button,
 switching sprite packs, the frozen build's asset paths, and the real overlay
 widget driven offscreen at a fixed timestep. Among other things they assert
@@ -446,7 +446,8 @@ hotkeys (`RegisterHotKey`), and true idle detection (`GetLastInputInfo`).
 
 On macOS and Linux the app still runs: idle detection falls back to watching
 the pointer, and click-through is done by shaping the window with a mask
-instead. The global hotkeys are Windows-only — use the right-click menu or the
+instead. A mask clips painting as well as input, so anything that has to
+stay visible — the pet, its toys, the debug HUD — is added to it explicitly. The global hotkeys are Windows-only — use the right-click menu or the
 tray icon there.
 
 The pet lives on the **primary screen's work area**, which is how "bottom-right

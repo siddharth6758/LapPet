@@ -68,10 +68,11 @@ def test_painting_produces_transparent_pixels_and_a_visible_pet(overlay):
     overlay.toggle_all_toys()
     pump(overlay, 0.2)
 
-    pm = QPixmap(overlay.size())
-    pm.fill(Qt.transparent)
-    overlay.render(pm)
-    img = pm.toImage()
+    # Through the paint path rather than QWidget.render(): on a platform
+    # without click-through the window carries a mask, and render() shifts its
+    # output by the mask's origin, so the pixels would be measured in the wrong
+    # coordinate space.
+    img = _render_to_pixmap(overlay).toImage()
 
     assert img.pixelColor(2, 2).alpha() == 0, "background must stay transparent"
 
@@ -301,16 +302,31 @@ def test_hotspots_track_the_pet_and_props(overlay):
 
 
 def test_cursor_outside_hotspots_makes_the_window_click_through(overlay):
+    """Clicks land on the pet and fall through everywhere else.
+
+    Windows does this by toggling WS_EX_TRANSPARENT as the pointer moves;
+    everywhere else the window is shaped to the hotspots instead. Same
+    behaviour, two mechanisms, so the assertion follows whichever is live.
+    """
+    from lappet import platform_support as plat
+
     geo = overlay.geometry()
     overlay.behavior.nudge_to(geo.center().x(), geo.center().y())
     far = QPoint(geo.left() + 3, geo.top() + 3)
-    overlay._update_interactivity(far)
-    assert overlay._click_through is not True or not overlay._hotspots()[0].contains(3, 3)
-
     on_pet = QPoint(int(overlay.behavior.x), int(overlay.behavior.y))
-    overlay._update_interactivity(on_pet)
-    # _click_through stores "is interactive"; True means input is captured.
-    assert overlay._click_through is True
+
+    if plat.IS_WINDOWS:
+        overlay._update_interactivity(far)
+        # _click_through stores "is interactive"; True means input is captured.
+        assert overlay._click_through is False
+        overlay._update_interactivity(on_pet)
+        assert overlay._click_through is True
+    else:
+        overlay._update_interactivity(far)
+        mask = overlay._mask_region
+        local_pet = QPoint(*(int(v) for v in overlay._to_local(*overlay.behavior.pos)))
+        assert mask.contains(local_pet), "the pet must stay clickable"
+        assert not mask.contains(QPoint(3, 3)), "the far corner must fall through"
 
 
 def test_menu_builds_in_every_state(overlay):
@@ -413,3 +429,60 @@ def test_long_run_is_stable(overlay):
     geo = overlay.geometry()
     assert geo.contains(int(overlay.behavior.x), int(overlay.behavior.y))
     assert 0.0 <= overlay.state.energy <= C.ENERGY_MAX
+
+
+# ------------------------------------------- the platform-independent path ---
+# Everything above runs the Windows branch on a Windows machine. These force
+# the portable one, which shapes the window with a mask instead of toggling
+# WS_EX_TRANSPARENT, and would otherwise only ever be exercised in CI.
+@pytest.fixture
+def portable(overlay, monkeypatch):
+    from lappet import platform_support as plat
+
+    monkeypatch.setattr(plat, "IS_WINDOWS", False)
+    overlay._mask_region = None
+    return overlay
+
+
+def _mask_after_a_tick(overlay):
+    from PySide6.QtCore import QPoint
+
+    overlay._update_interactivity(QPoint(1, 1))
+    return overlay._mask_region
+
+
+def test_the_mask_keeps_the_pet_and_its_toys_clickable(portable):
+    from PySide6.QtCore import QPoint
+
+    portable.toggle_all_toys()
+    mask = _mask_after_a_tick(portable)
+    for x, y in [portable.behavior.pos] + [(t.x, t.y) for t in portable.toys.values()]:
+        local = QPoint(*(int(v) for v in portable._to_local(x, y)))
+        assert mask.contains(local)
+
+
+def test_the_mask_lets_the_debug_hud_through(portable):
+    """A mask clips painting as well as input, so a HUD outside it is simply
+    invisible - which is how it behaved before this was noticed."""
+    portable.debug = False
+    without = _mask_after_a_tick(portable)
+    hud = portable._debug_rect().toAlignedRect()
+    assert not without.intersects(hud), "nothing should be reserved for a hidden HUD"
+
+    portable.debug = True
+    with_hud = _mask_after_a_tick(portable)
+    assert with_hud.contains(hud), "the HUD would be clipped away"
+
+
+def test_the_hud_box_is_sized_for_the_lines_it_actually_draws(portable):
+    """_debug_rect has to guess the height before the text exists. If the two
+    drift apart the mask crops the HUD, so the paint path asserts on it."""
+    portable.debug = True
+    portable._update_interactivity(QPoint(1, 1))
+    _render_to_pixmap(portable)  # would raise if DEBUG_LINES were wrong
+
+
+def test_an_open_menu_makes_the_whole_window_solid(portable):
+    portable._menu_open = True
+    mask = _mask_after_a_tick(portable)
+    assert mask.boundingRect() == portable.rect()
