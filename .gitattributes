@@ -1,0 +1,10 @@
+# Normalise line endings in the repo; check out whatever the platform prefers.
+* text=auto
+
+# Sprite frames and sheets must never be touched by the text filters.
+*.png binary
+*.ico binary
+*.zip binary
+
+# .bat launchers need CRLF to be reliable on Windows.
+*.bat text eol=crlf

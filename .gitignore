@@ -1,0 +1,21 @@
+# PyInstaller output
+/dist/
+/build/
+*.spec
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local agent/editor settings
+/.claude/
+
+# Written by assets.ensure_assets() on first launch. The sprite packs under
+# assets/packs/ and the sheets they are built from are kept, so a fresh clone
+# has real artwork without having to run the importer.
+/assets/*.png
+!/assets/source/
+
+# Rebuilt from the default pack's idle frame by tools/build_exe.py.
+/assets/source/lappet.ico
