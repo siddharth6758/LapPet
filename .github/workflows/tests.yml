@@ -44,6 +44,22 @@ jobs:
       # against what is checked in - so the committed art cannot drift from the
       # importer that is supposed to produce it.
       - name: Run the test suite
+        shell: bash
         env:
           QT_QPA_PLATFORM: offscreen
-        run: python -m pytest tests -q
+        run: |
+          set -o pipefail
+          python -m pytest tests -q --tb=short 2>&1 | tee pytest.log
+
+      # Put the failure on the run's summary page, where it can be read without
+      # admin rights on the repository - downloading raw job logs needs them.
+      - name: Report failures on the summary page
+        if: failure()
+        shell: bash
+        run: |
+          {
+            echo "### pytest failed on ${{ matrix.os }}"
+            echo '```'
+            tail -n 150 pytest.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
