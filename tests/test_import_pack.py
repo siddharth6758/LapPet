@@ -84,6 +84,35 @@ def test_every_pack_installs_a_full_set_of_frames(pack_name, tmp_path):
 
 
 @pytest.mark.parametrize("pack_name", sorted(imp.PACKS))
+def test_the_committed_packs_match_a_fresh_import(pack_name, tmp_path):
+    """The packs in assets/packs are derived files, checked in so a clone has
+    artwork without running the importer. They must not drift from what the
+    importer actually produces, or the two disagree and nobody notices.
+
+    Compared as decoded pixels rather than file bytes: zlib is free to emit a
+    different stream for the same input on a different platform, so a byte
+    comparison would fail in CI for no real reason.
+    """
+    from PySide6.QtGui import QImage
+    from lappet import petpacks
+
+    needs_sheet(pack_name)
+    committed = petpacks.pack_dir(imp.ASSETS, pack_name)
+    if not committed.is_dir():
+        pytest.skip(f"{pack_name} is not installed in assets/packs")
+
+    imp.install(imp.PACKS[pack_name], sheet_path(pack_name), tmp_path, verbose=False)
+    for fresh in sorted(tmp_path.glob("pet_*.png")):
+        old = QImage(str(committed / fresh.name))
+        new = QImage(str(fresh))
+        assert not old.isNull(), f"{fresh.name} is missing from assets/packs"
+        assert old == new, (
+            f"{pack_name}/{fresh.name} on disk differs from a fresh import - "
+            f"re-run: python tools/import_spritesheet.py {pack_name}"
+        )
+
+
+@pytest.mark.parametrize("pack_name", sorted(imp.PACKS))
 def test_every_pack_sleeps_lying_down_with_its_eyes_shut(pack_name, tmp_path):
     """Whatever animal it is, a nap has to read as a nap."""
     needs_sheet(pack_name)

@@ -411,7 +411,7 @@ set QT_QPA_PLATFORM=offscreen        # PowerShell: $env:QT_QPA_PLATFORM='offscre
 python -m pytest tests -q
 ```
 
-386 tests covering the vitals, the behaviour tree, every animation frame, the
+389 tests covering the vitals, the behaviour tree, every animation frame, the
 PNG encoder, frame sequencing, the sheet importer, every control-panel button,
 switching sprite packs, the frozen build's asset paths, and the real overlay
 widget driven offscreen at a fixed timestep. Among other things they assert
@@ -452,3 +452,34 @@ tray icon there.
 The pet lives on the **primary screen's work area**, which is how "bottom-right
 just above the taskbar" stays correct whatever your taskbar size. It follows
 resolution and work-area changes automatically.
+
+---
+
+## Licence
+
+Two different things live in this repository and they are not under the same
+licence. [`NOTICE.md`](NOTICE.md) has the full map; the short version:
+
+- **The code is [MIT](LICENSE).** Everything in `lappet/`, `tools/`, `tests/`,
+  `main.py` and the launchers. Fork it, ship it, sell it.
+- **The three bundled packs are public domain and are not ours.** They are
+  derived from CC0 sheets by [rmazanek](https://opengameart.org/content/dog-3)
+  and [Shepardskin](https://opengameart.org/content/cat-sprites). They are
+  free, they stay free, and the source sheets are in `assets/source/` so you
+  can rebuild them yourself.
+- **Add-on packs carry their own licence.** A pack is a folder of PNGs, so it
+  can be distributed separately under any terms, commercial ones included. See
+  [docs/making-a-pack.md](docs/making-a-pack.md).
+
+Nothing in the app checks a licence. A check inside MIT-licensed source is one
+`git revert` away from gone, so it would cost honest users something and
+dishonest ones nothing.
+
+---
+
+## Contributing
+
+Bug reports, packs and patches are all welcome — see
+[CONTRIBUTING.md](CONTRIBUTING.md). The short version: keep the simulation
+Qt-free, and break your code deliberately to check the test you wrote actually
+fails.
