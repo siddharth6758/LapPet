@@ -69,6 +69,24 @@ python tools/animate_sprite.py my_dog.png --name shiba
 
 One square PNG of a side-on animal facing right, and it writes all 52 frames.
 
+**A big generated render works too.** Image generators do not draw pixel art,
+they draw a picture *of* pixel art: a 2048x2048 render where every "pixel" is a
+50-pixel block, on a flat background because they cannot do transparency.
+Anything larger than a sprite is handed to `tools/pixelate.py` first, which
+keys the backdrop out, crops to the drawing, measures the grid it was really
+drawn on, snaps the colours back to the ones the original used, and squares it
+up with the feet on the ground line. Run that tool on its own to see or tune
+the result:
+
+```bash
+python tools/pixelate.py render.png -o sprite.png
+```
+
+The grid is measured rather than assumed: each candidate size is squeezed out
+of the render and blown back up, and the coarsest one that still reproduces the
+original is the answer. A finer grid always fits better, so picking the lowest
+error alone would just return the finest size on offer.
+
 It works by finding the legs rather than being told where they are: scanning up
 from the bottom, the rows where the silhouette breaks into separate vertical
 runs are legs, and the first unbroken row above them is the belly. Those leg

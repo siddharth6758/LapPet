@@ -19,3 +19,14 @@ __pycache__/
 
 # Rebuilt from the default pack's idle frame by tools/build_exe.py.
 /assets/source/lappet.ico
+
+# The original renders the custom packs were built from. Keeping them out is
+# the point: a commercial pack whose source sits in a public repo can just be
+# rebuilt by anyone with tools/animate_sprite.py.
+/assets/custom_pets/
+
+# Packs sold separately rather than shipped with the source. The app finds
+# whatever is in assets/packs/, so these work locally without being published.
+/assets/packs/husky/
+/assets/packs/shiba/
+/assets/packs/tabby/

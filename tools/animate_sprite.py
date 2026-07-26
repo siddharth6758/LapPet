@@ -5,6 +5,9 @@ one picture: give it a side-on animal facing right and it writes a whole pack.
 
     python tools/animate_sprite.py my_dog.png --name shiba
 
+A big generated render works too: anything larger than a sprite is put back on
+its own pixel grid first, by tools/pixelate.py.
+
 The frames are built by moving pixels the sprite already has, never by
 redrawing or rescaling, so the result keeps whatever palette and pixel grid the
 original had. The legs are found rather than guessed: scanning up from the
@@ -35,6 +38,8 @@ from import_spritesheet import (  # noqa: E402
     load_sheet,
     tuck_legs,
 )
+
+import pixelate  # noqa: E402
 
 from lappet.animation import ANIMS, frame_count, sprite_name  # noqa: E402
 from lappet.petpacks import pack_dir  # noqa: E402
@@ -68,28 +73,44 @@ def leg_top(canvas: Canvas) -> int:
     Legs show up as two or more separate runs in a row; the body is one. Read
     from the bottom up and stop at the first unbroken row - anything above that
     is the torso, even if the tail happens to split a row higher up.
+
+    The very bottom of a drawing is often a single run even so, because one
+    foot reaches a pixel lower than the rest, so the search starts at the
+    lowest row that *is* split rather than at the lowest row there is.
     """
     rows = content_rows(canvas)
     if not rows:
         return canvas.h
-    top = rows[-1] + 1
-    for y in range(rows[-1], rows[0] - 1, -1):
+    split = [y for y in range(rows[0], rows[-1] + 1)
+             if len(runs_in_row(canvas, y)) >= 2]
+    if not split:
+        return canvas.h
+
+    top = split[-1]
+    for y in range(split[-1], rows[0] - 1, -1):
         if len(runs_in_row(canvas, y)) < 2:
             break
         top = y
-    return top
+    # Legs are the bottom of an animal, not half of it. A tail held clear of
+    # the body splits rows well up the torso, and without this the "legs"
+    # would swallow the middle of the drawing.
+    floor = rows[0] + int((rows[-1] - rows[0] + 1) * 0.55)
+    return max(top, floor) if top < floor else top
 
 
 def leg_columns(canvas: Canvas, top: int) -> list[list[int]]:
     """Column indices of each leg, left to right.
 
-    Grouped from the bottom row, where the legs are furthest apart and least
-    likely to have merged into each other.
+    Taken from the row where the legs are most separated, not from the bottom
+    row: the bottom row is often one foot on its own, which would report a
+    four-legged animal as having one leg.
     """
     rows = content_rows(canvas)
     if not rows or top > rows[-1]:
         return []
-    return [list(range(a, b + 1)) for a, b in runs_in_row(canvas, rows[-1])]
+    widest = max(range(top, rows[-1] + 1),
+                 key=lambda y: len(runs_in_row(canvas, y)))
+    return [list(range(a, b + 1)) for a, b in runs_in_row(canvas, widest)]
 
 
 def _enclosed(canvas: Canvas, x: int, y: int) -> bool:
@@ -126,13 +147,23 @@ def guess_eye(canvas: Canvas) -> tuple[int, int, int, int] | None:
             if px[3]:
                 spots.setdefault(px, []).append((x, y))
 
+    # Rare *everywhere*, not just rare in the head. close_eyes paints out the
+    # bounding box of every pixel of this colour in the whole sprite, so a
+    # colour that appears five times on the face and fifty down the flank
+    # would black out half the animal.
+    everywhere: dict[tuple[int, int, int, int], int] = {}
+    for row in canvas.px:
+        for px in row:
+            if px[3]:
+                everywhere[px] = everywhere.get(px, 0) + 1
+
     # Ear tips and horns are rare, enclosed and in the head too. What separates
     # them is height: they crown the silhouette, where an eye sits down on the
     # face. Skip any colour that lives entirely in the top of the drawing.
     crown = rows[0] + max(1, (rows[-1] - rows[0]) // 7)
     rare = {
         c: p for c, p in spots.items()
-        if len(p) <= 6 and any(y > crown for _x, y in p)
+        if len(p) <= 6 and everywhere[c] <= 8 and any(y > crown for _x, y in p)
     }
     if not rare:
         return None
@@ -143,6 +174,25 @@ def guess_eye(canvas: Canvas) -> tuple[int, int, int, int] | None:
         return (-enclosed / len(pixels), len(pixels))
 
     return min(rare.items(), key=score)[0]
+
+
+def eye_is_plausible(canvas: Canvas, eye: tuple[int, int, int, int],
+                     limit: float = 0.22) -> bool:
+    """Would painting this colour shut damage the drawing?
+
+    close_eyes fills the bounding box of every matching pixel and rules a lid
+    across it, so a colour that also crops up down the flank takes the lid with
+    it. An eye is small in *both* directions - checking the area alone lets
+    through a box two pixels tall and thirty wide, which draws a stripe along
+    the animal's back.
+    """
+    spots = [(x, y) for y in range(canvas.h) for x in range(canvas.w)
+             if canvas.px[y][x] == eye]
+    if not spots:
+        return False
+    w = max(x for x, _ in spots) - min(x for x, _ in spots) + 1
+    h = max(y for _, y in spots) - min(y for _, y in spots) + 1
+    return w <= canvas.w * limit and h <= canvas.h * limit
 
 
 # -------------------------------------------------------------- transforms --
@@ -310,7 +360,10 @@ def build_pack(base: Canvas, eye: tuple[int, int, int, int] | None) -> dict[str,
     """Every pose LapPet needs, from one drawing."""
     ground = content_rows(base)[-1]
     top = leg_top(base)
-    legs = max(1, base.h - top)
+    # Measured against the drawing, not the canvas. A sprite that does not
+    # reach the bottom of its frame would otherwise have the empty rows counted
+    # as leg, and tucking them for sleep would eat into the body.
+    legs = max(1, ground - top + 1)
 
     idle = breathe(base, frame_count("idle"))
     walk = gait(base, frame_count("walk"), stride=2, lift=1, bounce=1)
@@ -320,7 +373,7 @@ def build_pack(base: Canvas, eye: tuple[int, int, int, int] | None) -> dict[str,
     sitting = lean(base, depth=reach, towards="back")
 
     sleeping = tuck_legs(base, legs)
-    if eye:
+    if eye and eye_is_plausible(base, eye):
         sleeping = close_eyes(sleeping, eye)
     sleeping = settle(sleeping, ground)
     # Barely-there breathing, so a sleeping pet is not a frozen picture.
@@ -404,14 +457,38 @@ def main(argv: list[str] | None = None) -> int:
         "--matte", help="a flat background colour to drop, e.g. '#ff00ff'"
     )
     ap.add_argument("--no-eye", action="store_true", help="never close the eyes")
+    ap.add_argument("--no-pixelate", action="store_true",
+                    help="treat a large image as the sprite rather than a render of one")
+    ap.add_argument("--tolerance", type=int, default=70,
+                    help="how far from the corner colour still counts as backdrop")
+    ap.add_argument("--size", type=int,
+                    help="force the recovered grid width instead of measuring it")
+    ap.add_argument("--colours", type=int, default=16,
+                    help="palette size when recovering a render (default 16)")
     args = ap.parse_args(argv)
 
     if not args.sprite.exists():
         raise SystemExit(f"no such file: {args.sprite}")
 
-    base = load_sheet(args.sprite)
-    if args.matte:
-        base = drop_matte(base, parse_colour(args.matte))
+    from PySide6.QtGui import QImage
+
+    image = QImage(str(args.sprite))
+    if image.isNull():
+        raise SystemExit(f"could not read {args.sprite}")
+    image = image.convertToFormat(QImage.Format_RGBA8888)
+
+    if pixelate.looks_like_a_render(image) and not args.no_pixelate:
+        # A generated picture *of* pixel art: every pixel is a 50-pixel block,
+        # on a flat backdrop because generators cannot do transparency. Put it
+        # back on its own grid before animating anything.
+        print(f"{args.sprite.name} is {image.width()}x{image.height()} - "
+              f"recovering the pixel grid first")
+        base = pixelate.to_sprite(image, args.tolerance, args.size, args.colours)
+    else:
+        base = load_sheet(args.sprite)
+        if args.matte:
+            base = drop_matte(base, parse_colour(args.matte))
+
     if base.w != base.h:
         raise SystemExit(
             f"{args.sprite.name} is {base.w}x{base.h}; frames must be square, so "

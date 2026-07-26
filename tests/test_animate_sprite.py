@@ -264,3 +264,123 @@ def test_colours_are_parsed_both_ways():
     assert anim.parse_colour("#1b15fe80") == (27, 21, 254, 128)
     with pytest.raises(SystemExit):
         anim.parse_colour("#abc")
+
+
+# ------------------------------------- awkward drawings the renders threw up --
+def padded_creature() -> Canvas:
+    """A creature that does not reach the bottom of its frame.
+
+    Which is what pixelate.square_up produces: the feet land on the ground line
+    at 92%, leaving empty rows below.
+    """
+    c = Canvas(20, 20)
+    src = creature()
+    for y in range(src.h):
+        for x in range(src.w):
+            if src.px[y][x][3]:
+                c.set(x + 2, y + 1, src.px[y][x])
+    return c
+
+
+def test_the_leg_count_is_measured_from_the_drawing_not_the_frame():
+    """Counting empty rows below the feet as leg made a sleeping cat a sliver:
+    tucking ate three rows of body along with the legs."""
+    padded = padded_creature()
+    rows = rows_with_content(padded)
+    assert rows[-1] < padded.h - 1, "this fixture is meant to have room below"
+
+    asleep = anim.build_pack(padded, None)["sleep"][0]
+    standing = len(rows)
+    lying = len(rows_with_content(asleep))
+    assert lying < standing, "it did not lie down"
+    assert lying > standing * 0.55, (
+        f"tucked far too much: {standing} rows became {lying}"
+    )
+
+
+def test_one_foot_reaching_lower_does_not_hide_the_legs():
+    """A real render had a single leg one pixel longer than the rest, so the
+    bottom row was one unbroken run and no legs were found at all."""
+    c = creature()
+    c.set(3, 15, BODY)          # the front-left foot, a pixel lower
+    assert len(anim.leg_columns(c, anim.leg_top(c))) == 4
+
+
+def test_a_dangling_tail_is_not_mistaken_for_half_the_animal():
+    """A tail hanging clear of the body splits every row from the middle down,
+    with no unbroken row between it and the legs to stop the search. Without a
+    cap the whole back half is read as leg and the animal flexes in two."""
+    c = creature()
+    for y in range(5, 15):
+        c.set(0, y, BODY)       # a tail, detached, all the way to the floor
+    rows = rows_with_content(c)
+    top = anim.leg_top(c)
+    midpoint = rows[0] + (rows[-1] - rows[0]) / 2
+    assert top > midpoint, (
+        f"the leg band starts at row {top}, above the midpoint {midpoint:.0f}"
+    )
+
+
+def test_the_cap_does_not_spoil_an_ordinary_animal():
+    """It must only bite when the band is implausible, not shorten real legs."""
+    assert anim.leg_top(creature()) == 11
+
+
+def test_a_colour_scattered_over_the_body_is_not_a_plausible_eye():
+    """close_eyes paints out the bounding box of every matching pixel. A colour
+    that also appears down the flank spans most of the sprite, and closing it
+    blanked the animal into a bar - which is what the first generated packs
+    actually looked like."""
+    c = creature()
+    for y in (5, 8, 13):
+        c.set(4, y, EYE)                    # the same colour, far from the head
+    assert not anim.eye_is_plausible(c, EYE)
+
+
+def test_the_guess_skips_a_colour_that_is_common_off_the_head():
+    """guess_eye only ever looked at the head, so a colour used five times on
+    the face and fifty down the body read as rare."""
+    c = creature()
+    for y in range(4, 11):
+        c.set(3, y, EYE)
+        c.set(5, y, EYE)
+    assert anim.guess_eye(c) != EYE, "a colour used all over the body is not an eye"
+
+
+def test_a_real_eye_still_passes_both_checks():
+    c = creature()
+    assert anim.eye_is_plausible(c, EYE)
+    assert anim.guess_eye(c) == EYE
+
+
+def test_a_doubtful_eye_leaves_the_sleeping_pose_untouched():
+    """Better a pet that sleeps with its eyes open than one painted over.
+
+    Compared against building with no eye at all: if the guard is working the
+    two are identical, because closing was refused rather than done badly.
+    """
+    c = creature()
+    for y in (5, 8, 13):
+        c.set(4, y, EYE)
+    doubtful = anim.build_pack(c, EYE)["sleep"][0]
+    untouched = anim.build_pack(c, None)["sleep"][0]
+    assert doubtful.px == untouched.px, "a doubtful eye was painted shut anyway"
+
+
+def test_a_believable_eye_is_still_closed():
+    """The guard must not refuse every eye, or nothing ever sleeps properly."""
+    c = creature()
+    closed = anim.build_pack(c, EYE)["sleep"][0]
+    open_ = anim.build_pack(c, None)["sleep"][0]
+    assert closed.px != open_.px
+    assert not any(px == EYE for row in closed.px for px in row)
+
+
+def test_a_wide_flat_eye_box_is_refused():
+    """Two pixels of the same colour at opposite ends of the back give a box
+    that is tiny by area but the full width of the animal. Closing it ruled a
+    dark stripe along the shiba's spine."""
+    c = creature()
+    c.set(3, 5, EYE)
+    c.set(13, 5, EYE)
+    assert not anim.eye_is_plausible(c, EYE), "a stripe is not an eye"
