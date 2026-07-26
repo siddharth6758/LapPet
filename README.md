@@ -281,6 +281,11 @@ a blank pet.
 Or skip the importer entirely: drop a folder of `pet_<pose>_<n>.png` files into
 `assets/packs/`, and it joins the dropdown, titled from the folder name.
 
+If you can draw the animal once but not animate it, `tools/animate_sprite.py`
+turns a single standing sprite into all 52 frames — it finds the legs by
+looking for where the silhouette splits, then swings them from the hip under a
+bobbing body. See [docs/making-a-pack.md](docs/making-a-pack.md).
+
 The on-screen size adapts to whatever art is installed: LapPet picks the whole
 number scale that lands nearest `PET_TARGET_SIZE` (96 px). The 20 px cat frames
 render at 5× = 100, the 48 px parrot at 2× = 96, the 60 px dog at 2× = 120.
@@ -379,6 +384,7 @@ lappet/
   app.py                CLI, tray icon, asset paths, wiring
 tools/
   import_spritesheet.py convert an external sheet into a frame set
+  animate_sprite.py     build a whole pack from one standing sprite
   build_exe.py          package a standalone executable
 assets/
   packs/<name>/         one folder of frames per pet
@@ -392,6 +398,7 @@ tests/
   test_import_pack.py   the sheet importer and its pack definitions
   test_panel.py         every control bar button, its fade and minimise
   test_petpacks.py      finding, switching and sizing the sprite packs
+  test_animate_sprite.py  leg finding, gaits and postures from one drawing
   test_app.py           CLI flags and the frozen build's asset paths
   test_overlay.py       the real widget, offscreen
   live_check.py         on-screen OS-level checks (Windows, manual)
@@ -411,7 +418,7 @@ set QT_QPA_PLATFORM=offscreen        # PowerShell: $env:QT_QPA_PLATFORM='offscre
 python -m pytest tests -q
 ```
 
-393 tests covering the vitals, the behaviour tree, every animation frame, the
+414 tests covering the vitals, the behaviour tree, every animation frame, the
 PNG encoder, frame sequencing, the sheet importer, every control-panel button,
 switching sprite packs, the frozen build's asset paths, and the real overlay
 widget driven offscreen at a fixed timestep. Among other things they assert

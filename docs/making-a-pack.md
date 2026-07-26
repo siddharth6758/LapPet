@@ -57,7 +57,50 @@ Check your work with the same tests the bundled packs pass:
 python -m pytest tests/test_petpacks.py -q
 ```
 
-## Two ways to build one
+## Three ways to build one
+
+### From a single drawing
+
+If you can draw the animal once but not animate it, this does the rest:
+
+```bash
+python tools/animate_sprite.py my_dog.png --name shiba
+```
+
+One square PNG of a side-on animal facing right, and it writes all 52 frames.
+
+It works by finding the legs rather than being told where they are: scanning up
+from the bottom, the rows where the silhouette breaks into separate vertical
+runs are legs, and the first unbroken row above them is the belly. Those leg
+columns can then be swung back and forth — pivoting at the hip, so they stay
+attached — under a body that bobs, which is what a walk cycle is. The rest
+follows from the same handful of moves:
+
+| Pose | How |
+| --- | --- |
+| `idle` | The body rises and falls a pixel |
+| `walk`, `run`, `jump` | Legs swung out of phase, alternate legs paired diagonally, under a bobbing body |
+| `sit` | The back end sheared down, head left up |
+| `sniff`, `eat` | The other way round: head down, tail up |
+| `sleep` | Leg rows deleted, body settled on the floor, eyes painted shut |
+| `sad` | The sitting pose, desaturated and tinted cold blue |
+| `roll` | Mirrored vertically — a side-on animal upside down is one on its back |
+| `spin` | Alternately mirrored horizontally |
+| `bark` | A recoil: the body rocks back and up, then returns |
+
+Useful flags:
+
+- `--matte '#ff00ff'` — for a PNG with a flat background colour instead of an
+  alpha channel, which is what image generators hand you. Draw on magenta and
+  key it out.
+- `--eye '#1b15fe'` — the colour to paint shut for sleeping. It guesses (the
+  rare, enclosed colour sitting down on the face rather than crowning it) and
+  prints what it picked; override when it picks a nose or an ear tip.
+- `--no-eye` — leave the eyes open.
+
+It will not match an animator. It gives you a pet that walks, sits, sleeps,
+rolls over and spins, from one drawing — and every frame is made by moving
+pixels the original already had, so the palette and pixel grid survive intact.
 
 ### From a sprite sheet
 
