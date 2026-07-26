@@ -51,9 +51,11 @@ jobs:
           set -o pipefail
           python -m pytest tests -q --tb=short 2>&1 | tee pytest.log
 
-      # Put the failure on the run's summary page, where it can be read without
-      # admin rights on the repository - downloading raw job logs needs them.
-      - name: Report failures on the summary page
+      # Downloading a raw job log needs admin on the repository, so a red build
+      # is opaque to everyone else. Repeat the failure somewhere anyone can
+      # reach it: the run summary page, and an annotation (which is served by
+      # the public checks API).
+      - name: Report failures where they can be read
         if: failure()
         shell: bash
         run: |
@@ -63,3 +65,10 @@ jobs:
             tail -n 150 pytest.log
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          python -c "
+          import io
+          text = io.open('pytest.log', encoding='utf-8', errors='replace').read()
+          tail = '\n'.join(text.splitlines()[-60:])
+          esc = tail.replace('%', '%25').replace('\r', '').replace('\n', '%0A')
+          print('::error title=pytest ${{ matrix.os }}::' + esc)
+          "
