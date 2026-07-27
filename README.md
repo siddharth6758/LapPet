@@ -7,7 +7,7 @@ the pet *isn't*, your clicks pass straight through to whatever is underneath.
 
 Built with **Python + PySide6 (Qt 6)**. Nothing to compile.
 
-![the dog, the cat and the parrot](docs/pets.png)
+![the dog: running, sitting, sulking, asleep](docs/pets.png)
 
 ---
 
@@ -104,23 +104,25 @@ it.
 
 ## Pets
 
-Several animals ship with LapPet. Pick one from the bar's dropdown, or start on
-one with `--pet cat`.
+The dog ships with LapPet and is free. Pick a pet from the bar's dropdown, or
+start on one with `--pet dog`.
 
 A pet is just a folder of PNGs under `assets/packs/`, so a new one can be added
-by dropping a folder in — it appears in the dropdown on the next launch. The
-format is written up in [docs/making-a-pack.md](docs/making-a-pack.md).
+by dropping a folder in — it appears in the dropdown on the next launch, no
+code change and no restart of anything else. The format is written up in
+[docs/making-a-pack.md](docs/making-a-pack.md), along with the tools that build
+a pack for you.
+
+Add-on packs are distributed separately and carry their own licence.
 
 ---
 
 ## Licence
 
-The **code is [MIT](LICENSE)**. The artwork is not all under the same terms, so
-[`NOTICE.md`](NOTICE.md) is the map. In short: the `dog`, `cat` and `parrot`
-packs are derived from public-domain sheets by
-[rmazanek](https://opengameart.org/content/dog-3) and
-[Shepardskin](https://opengameart.org/content/cat-sprites) and are free to use;
-add-on packs carry whatever licence their author gives them.
+The **code is [MIT](LICENSE)**. The artwork is not under the same terms, so
+[`NOTICE.md`](NOTICE.md) is the map. In short: the `dog` pack is derived from a
+public-domain sheet by [rmazanek](https://opengameart.org/content/dog-3) and is
+free to use; add-on packs carry whatever licence their author gives them.
 
 ---
 

@@ -79,7 +79,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument(
         "--pet",
         default=None,
-        help="which sprite pack to start with, e.g. dog, cat, parrot",
+        help="which sprite pack to start with, e.g. dog",
     )
     p.add_argument("--debug", action="store_true", help="show the state overlay")
     p.add_argument("--seed", type=int, default=None, help="seed the behaviour RNG")

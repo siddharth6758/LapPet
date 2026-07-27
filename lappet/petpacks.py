@@ -20,8 +20,6 @@ PACKS_DIR = "packs"
 # The order here is the order the panel offers them in.
 LABELS: dict[str, str] = {
     "dog": "Dog",
-    "cat": "Cat",
-    "parrot": "Parrot",
 }
 
 

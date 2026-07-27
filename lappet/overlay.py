@@ -138,8 +138,8 @@ class PetOverlay(QWidget):
         """Swap which animal is on screen. Everything else carries on.
 
         Mood, energy, hunger and position all belong to the pet rather than to
-        its artwork, so none of them are reset - the cat picks up exactly where
-        the dog left off.
+        its artwork, so none of them are reset - the new pet picks up exactly
+        where the old one left off.
         """
         key = petpacks.resolve_key(self.asset_dir, key)
         if key == self.pet_key:
