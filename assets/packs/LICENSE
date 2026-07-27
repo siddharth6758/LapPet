@@ -1,18 +1,25 @@
 Artwork in this folder — licensing
 ==================================
 
-The `dog` pack shipped with LapPet is derived from a public-domain (CC0 1.0)
-sprite sheet by another artist:
+Only one pack is committed to this repository: `cascaw`, the parrot, which is
+the free pet LapPet ships with. It is original artwork, released under the same
+MIT licence as the code — see `cascaw/LICENSE`.
+
+Any OTHER folder placed in assets/packs/ carries its own licence, supplied by
+whoever made it. Several are sold separately and are not in this repository at
+all. The app has no idea which is which: it lists whatever folders it finds,
+and asks for payment for the ones named in `lappet/store.py`. Read the LICENSE
+that came with the pack.
+
+One of the paid packs, `dog`, is derived from a public-domain (CC0 1.0) sprite
+sheet by another artist:
 
     dog     Dog by rmazanek        https://opengameart.org/content/dog-3
 
-CC0 places that work in the public domain. No attribution is required and none
-is being demanded; the credit exists because the drawings are theirs.
-
-The frames here are transformations of that sheet, not new drawings, so they
-are public domain too. The dog is free and will stay free.
-
-Any OTHER folder placed in assets/packs/ carries its own licence, supplied by
-whoever made it. Some are commercial. Read the LICENSE that came with the pack.
+CC0 places that work in the public domain, so nobody can be stopped from using
+it: the price buys the finished 52-frame pack, not exclusivity to the drawing.
+No attribution is required and none is being demanded; the credit exists
+because the drawings are theirs. The sheet it is built from is in
+`assets/source/`, and `tools/import_spritesheet.py` rebuilds the pack from it.
 
 The full picture is in ../../NOTICE.md.

@@ -35,7 +35,9 @@ from import_spritesheet import (  # noqa: E402
     RECOLORS,
     close_eyes,
     drop_matte,
+    eye_marks,
     load_sheet,
+    luminance,
     tuck_legs,
 )
 
@@ -113,86 +115,55 @@ def leg_columns(canvas: Canvas, top: int) -> list[list[int]]:
     return [list(range(a, b + 1)) for a, b in runs_in_row(canvas, widest)]
 
 
-def _enclosed(canvas: Canvas, x: int, y: int) -> bool:
-    """Is this pixel surrounded by other opaque pixels on all four sides?"""
-    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-        nx, ny = x + dx, y + dy
-        if not (0 <= nx < canvas.w and 0 <= ny < canvas.h):
-            return False
-        if not canvas.px[ny][nx][3]:
-            return False
-    return True
+def _head_box(canvas: Canvas) -> tuple[range, range, int]:
+    """The front upper quarter of a right-facing animal, where a face is."""
+    rows = content_rows(canvas)
+    head_bottom = rows[0] + max(2, (rows[-1] - rows[0]) // 2)
+    # Ear tips and horns are enclosed marks in the head too. What separates
+    # them is height: they crown the silhouette, where an eye sits down on the
+    # face. Anything entirely above this line is not an eye.
+    crown = rows[0] + max(1, (rows[-1] - rows[0]) // 7)
+    return (range(rows[0], head_bottom + 1),
+            range(canvas.w // 2, canvas.w), crown)
 
 
 def guess_eye(canvas: Canvas) -> tuple[int, int, int, int] | None:
-    """The eye colour, guessed from the head.
+    """The eye colour, found by shape rather than by rarity.
 
-    An eye is a couple of pixels of something that appears nowhere else, so the
-    first filter is rarity. That alone picks ear tips and nose dots just as
-    happily, though - so among the rare colours it prefers the one sitting
-    *inside* the silhouette. An eye is enclosed by the face; the tip of an ear
-    has empty space on at least one side of it.
+    The clearest small dark mark drawn inside the head is the eye. See
+    :func:`import_spritesheet.eye_marks` for what counts as one.
+
+    Rarity was the old test: an eye is a couple of pixels of something that
+    appears nowhere else. That only holds when the artist gave the eye its own
+    colour. The husky's is one pixel of a grey that also shades its flank, so
+    rarity picked a stray highlight instead and the dog slept with its eyes
+    wide open - which is the bug this replaces.
 
     A guess, not a certainty. The tool prints what it chose so it can be
     overridden with --eye.
     """
-    rows = content_rows(canvas)
-    if not rows:
+    if not content_rows(canvas):
         return None
-    head_bottom = rows[0] + max(2, (rows[-1] - rows[0]) // 2)
-    spots: dict[tuple[int, int, int, int], list[tuple[int, int]]] = {}
-    for y in range(rows[0], head_bottom + 1):
-        for x in range(canvas.w // 2, canvas.w):
-            px = canvas.px[y][x]
-            if px[3]:
-                spots.setdefault(px, []).append((x, y))
-
-    # Rare *everywhere*, not just rare in the head. close_eyes paints out the
-    # bounding box of every pixel of this colour in the whole sprite, so a
-    # colour that appears five times on the face and fifty down the flank
-    # would black out half the animal.
-    everywhere: dict[tuple[int, int, int, int], int] = {}
-    for row in canvas.px:
-        for px in row:
-            if px[3]:
-                everywhere[px] = everywhere.get(px, 0) + 1
-
-    # Ear tips and horns are rare, enclosed and in the head too. What separates
-    # them is height: they crown the silhouette, where an eye sits down on the
-    # face. Skip any colour that lives entirely in the top of the drawing.
-    crown = rows[0] + max(1, (rows[-1] - rows[0]) // 7)
-    rare = {
-        c: p for c, p in spots.items()
-        if len(p) <= 6 and everywhere[c] <= 8 and any(y > crown for _x, y in p)
-    }
-    if not rare:
+    down, across, crown = _head_box(canvas)
+    seeds = [(x, y) for y in down for x in across
+             if y > crown and canvas.px[y][x][3]]
+    marks = eye_marks(canvas, seeds)
+    if not marks:
         return None
-
-    def score(item):
-        colour, pixels = item
-        enclosed = sum(1 for x, y in pixels if _enclosed(canvas, x, y))
-        return (-enclosed / len(pixels), len(pixels))
-
-    return min(rare.items(), key=score)[0]
+    return min((canvas.px[y][x] for x, y in marks[0][1]), key=luminance)
 
 
-def eye_is_plausible(canvas: Canvas, eye: tuple[int, int, int, int],
-                     limit: float = 0.22) -> bool:
-    """Would painting this colour shut damage the drawing?
+def eye_is_plausible(canvas: Canvas, eye: tuple[int, int, int, int]) -> bool:
+    """Is there anything here that closing this colour would actually shut?
 
-    close_eyes fills the bounding box of every matching pixel and rules a lid
-    across it, so a colour that also crops up down the flank takes the lid with
-    it. An eye is small in *both* directions - checking the area alone lets
-    through a box two pixels tall and thirty wide, which draws a stripe along
-    the animal's back.
+    close_eyes only touches a mark that is small, inside the drawing and darker
+    than everything round it, so this asks whether the colour has one. A colour
+    used solely for the outline, or only for a marking the size of a saddle,
+    has none, and the pet is better off sleeping with its eyes open than
+    painted over.
     """
-    spots = [(x, y) for y in range(canvas.h) for x in range(canvas.w)
-             if canvas.px[y][x] == eye]
-    if not spots:
-        return False
-    w = max(x for x, _ in spots) - min(x for x, _ in spots) + 1
-    h = max(y for _, y in spots) - min(y for _, y in spots) + 1
-    return w <= canvas.w * limit and h <= canvas.h * limit
+    return any(any(canvas.px[y][x] == eye for x, y in blob)
+               for _score, blob in eye_marks(canvas))
 
 
 # -------------------------------------------------------------- transforms --

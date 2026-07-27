@@ -18,6 +18,7 @@ Exits 0 when every check passes.
 
 from __future__ import annotations
 
+import atexit
 import ctypes
 import sys
 import time
@@ -34,7 +35,7 @@ from PySide6.QtCore import QTimer  # noqa: E402
 from PySide6.QtGui import QCursor, QGuiApplication  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from lappet import assets  # noqa: E402
+from lappet import assets, store  # noqa: E402
 from lappet.overlay import PetOverlay  # noqa: E402
 
 user32 = ctypes.windll.user32
@@ -395,12 +396,61 @@ def step_check_panel_minimised():
           f"({panel.width()}px)")
 
 
+def _borrow_pack(key: str) -> None:
+    """Unlock a paid pack until the script exits, then put things back."""
+    licence = store.licence_path(asset_dir)
+    before = licence.read_bytes() if licence.exists() else None
+    store.unlock(asset_dir, key)
+
+    def give_it_back() -> None:
+        if before is None:
+            licence.unlink(missing_ok=True)
+        else:
+            licence.write_bytes(before)
+
+    atexit.register(give_it_back)
+
+
+def step_check_pet_gate():
+    """A paid pet has to ask for payment rather than just being worn.
+
+    The prompt is a modal dialog, so it is captured instead of shown - this
+    script has nobody to click it. The licence file is put back afterwards:
+    running the checks must not quietly hand over a pack.
+    """
+    locked = [c for c in overlay.pet_choices() if c.locked]
+    check("a paid pack is listed with its price", bool(locked),
+          f"({', '.join(c.offer() for c in locked)})" if locked else "(none here)")
+    if not locked:
+        return
+
+    was = overlay.pet_key
+    asked: list[str] = []
+    real, overlay.offer_to_sell = overlay.offer_to_sell, asked.append
+    try:
+        panel.pets.setCurrentIndex(panel.pet_keys.index(locked[0].key))
+        panel.pets.activated.emit(panel.pets.currentIndex())
+        app.processEvents()
+    finally:
+        overlay.offer_to_sell = real
+    check("picking a paid pet asks for payment", asked == [locked[0].key], f"({asked})")
+    check("a paid pet is not worn without paying", overlay.pet_key == was,
+          f"(wearing {overlay.pet_key})")
+    check("the dropdown snaps back to the pet on screen",
+          panel.pets.currentData() == was, f"(showing {panel.pets.currentData()})")
+
+
 def step_check_pet_switch():
     choices = overlay.pet_choices()
     check("sprite packs are installed", len(choices) >= 2,
           f"({', '.join(c.key for c in choices)})")
     if len(choices) < 2:
         return
+    if len([c for c in choices if not c.locked]) < 2:
+        # Only the free pet is unlocked here, so buy one for the duration of
+        # the run and hand it back, or there is no swap left to exercise.
+        _borrow_pack(next(c.key for c in choices if c.locked))
+        choices = overlay.pet_choices()
     first, second = choices[0], choices[1]
     overlay.set_pet(first.key)
     panel.refresh()
@@ -464,6 +514,7 @@ schedule = [
     (500, step_check_panel_faded),
     (300, step_minimise_panel),
     (500, step_check_panel_minimised),
+    (400, step_check_pet_gate),
     (400, step_check_pet_switch),
     (400, step_check_new_pet_is_solid),
     (400, finish),

@@ -282,6 +282,28 @@ def test_tuck_legs_of_zero_changes_nothing():
     assert imp.tuck_legs(c, 0).px == c.px
 
 
+def test_the_cut_left_by_a_tuck_is_hemmed_in_the_sprites_own_outline():
+    """Otherwise the belly ends in mid-air, with the stubs of the leg outlines
+    left behind as dark nicks in it - which is what the sleeping husky and the
+    sleeping cat both looked like."""
+    ink = (20, 10, 10, 255)
+    fur = (240, 200, 160, 255)
+    c = Canvas(8, 12)
+    c.rect(1, 2, 6, 7, fur)
+    for x in range(1, 7):                   # an outline over the back
+        c.set(x, 2, ink)
+    for y, x in ((y, x) for y in range(8, 12) for x in (2, 5)):
+        c.set(x, y, ink)                    # two outlined legs
+    for y in range(8, 12):
+        c.set(3, y, fur)
+        c.set(4, y, fur)
+
+    out = imp.tuck_legs(c, 4)
+    assert imp.outline_colour(c) == ink
+    assert all(out.px[11][x] == ink for x in range(1, 7)), "the belly is unfinished"
+    assert out.px[10][3] == fur, "the hem should only be one row deep"
+
+
 def test_tuck_never_grows_the_silhouette():
     c = Canvas(6, 10)
     c.rect(0, 0, 5, 9, (255, 0, 0, 255))
@@ -294,16 +316,37 @@ EYE = (27, 21, 254, 255)
 
 
 def test_close_eyes_removes_the_eye_colour_and_draws_a_lid():
-    c = Canvas(10, 10)
-    c.rect(0, 0, 9, 9, (255, 255, 255, 255))
-    c.rect(3, 4, 5, 6, EYE)
+    c = Canvas(20, 20)
+    c.rect(0, 0, 19, 19, (255, 255, 255, 255))
+    c.rect(8, 8, 9, 9, EYE)
 
     out = imp.close_eyes(c, EYE)
     assert not any(p == EYE for row in out.px for p in row), "eye colour remains"
-    lid = [x for x in range(10) if out.px[5][x] == (30, 30, 30, 255)]
-    assert lid == [3, 4, 5], "a lid should be drawn across the eye"
+    lid = [x for x in range(20) if out.px[8][x] == imp.LID]
+    assert lid == [7, 8, 9, 10], "the lid should reach a pixel past the eye"
     # Everything outside the eye is untouched.
     assert out.px[0] == c.px[0]
+
+
+def test_a_one_pixel_eye_still_reads_as_shut():
+    """A lid exactly the width of the eye is the same mark in a different
+    colour. The husky's eye is one pixel, and closing it changed nothing."""
+    c = Canvas(20, 20)
+    c.rect(0, 0, 19, 19, (255, 255, 255, 255))
+    c.set(9, 9, EYE)
+
+    out = imp.close_eyes(c, EYE)
+    assert [x for x in range(20) if out.px[9][x] == imp.LID] == [8, 9, 10]
+
+
+def test_a_lid_never_paints_over_the_outline():
+    """Reaching a pixel further out must not eat into the silhouette."""
+    c = Canvas(20, 20)
+    c.rect(8, 8, 11, 11, (255, 255, 255, 255))
+    c.set(9, 9, EYE)
+
+    out = imp.close_eyes(c, EYE)
+    assert out.px[9][7] == (0, 0, 0, 0), "the lid ran off the edge of the drawing"
 
 
 def test_close_eyes_is_a_noop_when_there_is_no_eye():

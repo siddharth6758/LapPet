@@ -7,7 +7,7 @@ the pet *isn't*, your clicks pass straight through to whatever is underneath.
 
 Built with **Python + PySide6 (Qt 6)**. Nothing to compile.
 
-![the dog: running, sitting, sulking, asleep](docs/pets.png)
+![Cascaw the parrot: standing, running, sulking, asleep](docs/pets.png)
 
 ---
 
@@ -45,6 +45,7 @@ On Windows, double-click **`run.bat`** to start it without a console window.
 | Flag | What it does |
 | --- | --- |
 | `--pet KEY` | Which animal to start as |
+| `--unlock PACK` | Record a paid pack as bought, then start normally |
 | `--time-scale N` | Speed up the hunger/energy/sleep clocks — `60` turns an hour into a minute |
 | `--debug` | Show a HUD with mode, pose, energy, hunger and FPS |
 | `--no-panel` | Hide the top control bar |
@@ -104,25 +105,29 @@ it.
 
 ## Pets
 
-The dog ships with LapPet and is free. Pick a pet from the bar's dropdown, or
-start on one with `--pet dog`.
+**Cascaw** the parrot ships with LapPet and is free. Pick a pet from the bar's
+dropdown, or start on one with `--pet cascaw`.
+
+The other packs — dog, husky, shiba, tabby — are sold separately. They are
+listed in the dropdown with their price, and choosing one asks for payment
+rather than switching to it. Once bought, `--unlock PACK` records it and the
+pet becomes selectable.
 
 A pet is just a folder of PNGs under `assets/packs/`, so a new one can be added
-by dropping a folder in — it appears in the dropdown on the next launch, no
-code change and no restart of anything else. The format is written up in
-[docs/making-a-pack.md](docs/making-a-pack.md), along with the tools that build
-a pack for you.
-
-Add-on packs are distributed separately and carry their own licence.
+by dropping a folder in — it appears in the dropdown on the next launch, free
+and unlocked, no code change and no restart of anything else. The format is
+written up in [docs/making-a-pack.md](docs/making-a-pack.md), along with the
+tools that build a pack for you from a single drawing.
 
 ---
 
 ## Licence
 
-The **code is [MIT](LICENSE)**. The artwork is not under the same terms, so
-[`NOTICE.md`](NOTICE.md) is the map. In short: the `dog` pack is derived from a
-public-domain sheet by [rmazanek](https://opengameart.org/content/dog-3) and is
-free to use; add-on packs carry whatever licence their author gives them.
+The **code is [MIT](LICENSE)**, and so is Cascaw. The paid packs are not under
+the same terms and are not in this repository; each ships with its own licence.
+[`NOTICE.md`](NOTICE.md) is the map — including why the `dog` pack, built from
+a public-domain sheet by [rmazanek](https://opengameart.org/content/dog-3),
+carries a price for the packaging and not for the drawing.
 
 ---
 
@@ -132,14 +137,14 @@ Bug reports, packs and patches are all welcome — see
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ```bash
-python -m pytest tests -q      # 439 tests, offscreen
-python tests/live_check.py     # 23 on-screen checks (Windows only)
+python -m pytest tests -q      # 449 tests, offscreen
+python tests/live_check.py     # 27 on-screen checks (Windows only)
 ```
 
 The simulation is deliberately Qt-free: `config`, `state`, `behavior`,
-`pixels`, `petart`, `animation` and `petpacks` import no Qt at all, which is
-what lets the brain — and the artwork — be generated and tested headlessly at
-any timestep. Please keep it that way.
+`pixels`, `petart`, `animation`, `petpacks` and `store` import no Qt at all,
+which is what lets the brain — and the artwork — be generated and tested
+headlessly at any timestep. Please keep it that way.
 
 Developed on **Windows 10** (Python 3.12, PySide6 6.11). It runs on macOS and
 Linux too, though the global hotkeys are Windows-only.
