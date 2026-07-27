@@ -219,6 +219,28 @@ def shift(canvas: Canvas, dx: int, dy: int, rows: range | None = None) -> Canvas
     return out
 
 
+def lift_body(canvas: Canvas, top: int, dx: int, dy: int) -> Canvas:
+    """Move the torso while the legs stay planted, keeping the two joined.
+
+    Shifting rows above the hip on their own leaves the row they came off
+    empty, and the animal visibly comes apart at the waist - which is what the
+    idle, bark and spin frames all did. The legs are stretched up into that gap
+    instead, by repeating their topmost row: an animal standing a little taller
+    straightens its legs, it does not detach from them.
+
+    Only a lift can open a gap; moving the body down overlaps the legs.
+    """
+    out = shift(canvas, dx, dy, rows=range(0, top))
+    if dy >= 0 or top >= canvas.h:
+        return out
+    for y in range(max(0, top + dy), top):
+        for x in range(canvas.w):
+            px = canvas.px[top][x]
+            if px[3] and not out.px[y][x][3]:
+                out.px[y][x] = px
+    return out
+
+
 def move_legs(canvas: Canvas, top: int, groups: list[list[int]],
               offsets: list[tuple[int, int]]) -> Canvas:
     """Swing each leg group, pivoting at the hip.
@@ -299,7 +321,7 @@ def gait(base: Canvas, frames: int, stride: int, lift: int, bounce: int) -> list
         frame = move_legs(base, top, groups, offsets)
         # The body is lowest when the legs are furthest apart.
         drop = bounce if abs(math.sin(phase)) > 0.7 else 0
-        frame = shift(frame, 0, drop, rows=range(0, top))
+        frame = lift_body(frame, top, 0, drop)
         out.append(settle(frame, ground))
     return out
 
@@ -311,7 +333,7 @@ def breathe(base: Canvas, frames: int) -> list[Canvas]:
     out = []
     for i in range(frames):
         up = 1 if i in (1, 2) else 0
-        out.append(settle(shift(base, 0, -up, rows=range(0, top)), ground))
+        out.append(settle(lift_body(base, top, 0, -up), ground))
     return out
 
 
@@ -395,8 +417,8 @@ def build_pack(base: Canvas, eye: tuple[int, int, int, int] | None) -> dict[str,
         # A yap is a recoil: the body rocks back and up, then returns.
         "bark": [
             idle[0],
-            settle(shift(base, -1, -1, rows=range(0, top)), ground),
-            settle(shift(base, -1, 0, rows=range(0, top)), ground),
+            settle(lift_body(base, top, -1, -1), ground),
+            settle(lift_body(base, top, -1, 0), ground),
             idle[0],
         ],
         # A side-on animal mirrored vertically is exactly one on its back.

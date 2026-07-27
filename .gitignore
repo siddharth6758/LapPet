@@ -27,6 +27,9 @@ __pycache__/
 
 # Packs sold separately rather than shipped with the source. The app finds
 # whatever is in assets/packs/, so these work locally without being published.
+# Only the CC0-derived `dog` is committed; it is public domain and could not be
+# sold anyway, so it is the one that stays free.
 /assets/packs/husky/
+/assets/packs/macaw/
 /assets/packs/shiba/
 /assets/packs/tabby/

@@ -43,22 +43,22 @@ def fake_pack(root: Path, key: str, art: int, colour=(200, 40, 40, 255)) -> Path
 def stocked(tmp_path) -> Path:
     """An asset folder with the built-in art plus two packs."""
     assets.ensure_assets(tmp_path)
-    fake_pack(tmp_path, "cat", art=20, colour=(30, 30, 30, 255))
-    fake_pack(tmp_path, "parrot", art=48, colour=(40, 90, 220, 255))
+    fake_pack(tmp_path, "fox", art=20, colour=(30, 30, 30, 255))
+    fake_pack(tmp_path, "otter", art=48, colour=(40, 90, 220, 255))
     return tmp_path
 
 
 # ------------------------------------------------------------ the registry --
 def test_only_packs_that_are_actually_there_are_offered(stocked):
     keys = [c.key for c in petpacks.installed(stocked)]
-    assert keys == ["cat", "parrot"], "dog is not installed here"
+    assert keys == ["fox", "otter"], "dog is not installed here"
     assert petpacks.installed(stocked / "nothing" / "here") == []
 
 
 def test_packs_are_listed_in_a_fixed_order(stocked):
     """Buttons jumping around between launches would be maddening."""
     fake_pack(stocked, "dog", art=60)
-    assert [c.key for c in petpacks.installed(stocked)] == ["dog", "cat", "parrot"]
+    assert [c.key for c in petpacks.installed(stocked)] == ["dog", "fox", "otter"]
 
 
 def test_an_unknown_folder_of_frames_is_still_offered(stocked):
@@ -76,31 +76,31 @@ def test_a_half_written_pack_does_not_count(stocked):
 
 
 def test_an_unknown_key_falls_back_rather_than_showing_nothing(stocked):
-    assert petpacks.resolve_key(stocked, "dragon") == "cat"
-    assert petpacks.resolve_key(stocked, "parrot") == "parrot"
-    assert petpacks.resolve_key(stocked, None) == "cat"
+    assert petpacks.resolve_key(stocked, "dragon") == "fox"
+    assert petpacks.resolve_key(stocked, "otter") == "otter"
+    assert petpacks.resolve_key(stocked, None) == "fox"
 
 
 def test_with_no_packs_at_all_there_is_no_default(tmp_path):
     assets.ensure_assets(tmp_path)
     assert petpacks.default_key(tmp_path) is None
-    assert petpacks.resolve_key(tmp_path, "cat") is None
+    assert petpacks.resolve_key(tmp_path, "fox") is None
 
 
 # ------------------------------------------------------------- the lookups --
 def test_a_pack_only_has_to_supply_the_animal(stocked, qapp):
     """Ball, bone and bowl live in the asset root and are shared."""
-    cache = SpriteCache(petpacks.pack_dir(stocked, "cat"), fallback=stocked)
-    assert cache.resolve("pet_idle_0").parent.name == "cat"
+    cache = SpriteCache(petpacks.pack_dir(stocked, "fox"), fallback=stocked)
+    assert cache.resolve("pet_idle_0").parent.name == "fox"
     assert cache.resolve("ball").parent == stocked
     assert cache.resolve("nothing_like_this") is None
 
 
 def test_pointing_the_cache_somewhere_else_drops_the_old_art(stocked, qapp):
-    cache = SpriteCache(petpacks.pack_dir(stocked, "cat"), fallback=stocked)
+    cache = SpriteCache(petpacks.pack_dir(stocked, "fox"), fallback=stocked)
     assert cache.art_size("pet_idle_0") == 20
-    cache.set_dir(petpacks.pack_dir(stocked, "parrot"))
-    assert cache.art_size("pet_idle_0") == 48, "stale size cached from the cat"
+    cache.set_dir(petpacks.pack_dir(stocked, "otter"))
+    assert cache.art_size("pet_idle_0") == 48, "stale size cached from the fox"
 
 
 # --------------------------------------------------------------- the swap ---
@@ -115,51 +115,51 @@ def overlay(qapp, stocked):
 
 
 def test_switching_pet_resizes_the_sprite_to_suit_the_new_art(overlay):
-    overlay.set_pet("cat")
+    overlay.set_pet("fox")
     assert overlay.pet_size == 20 * round(C.PET_TARGET_SIZE / 20)
     assert overlay.behavior.pet_size == float(overlay.pet_size)
 
-    overlay.set_pet("parrot")
+    overlay.set_pet("otter")
     assert overlay.pet_size == 48 * round(C.PET_TARGET_SIZE / 48)
     assert overlay.behavior.pet_size == float(overlay.pet_size)
 
 
 def test_switching_pet_keeps_the_pet_the_same_pet(overlay):
     """The animal is artwork; the mood, hunger and place are the pet itself."""
-    overlay.set_pet("cat")
+    overlay.set_pet("fox")
     overlay.state.energy = 41.0
     overlay.state.time_since_fed = 900.0
     overlay.behavior.nudge_to(300, 200)
     before = overlay.behavior.pos
 
-    assert overlay.set_pet("parrot")
+    assert overlay.set_pet("otter")
     assert overlay.state.energy == 41.0
     assert overlay.state.time_since_fed == 900.0
     assert overlay.behavior.pos == before
 
 
 def test_switching_to_the_pet_already_showing_is_a_no_op(overlay):
-    overlay.set_pet("cat")
-    assert not overlay.set_pet("cat")
+    overlay.set_pet("fox")
+    assert not overlay.set_pet("fox")
 
 
 def test_an_unknown_pet_leaves_a_working_one_on_screen(overlay):
     overlay.set_pet("kraken")
-    assert overlay.pet_key == "cat"
+    assert overlay.pet_key == "fox"
     assert overlay.sprites.pixmap("pet_idle_0", overlay.pet_size) is not None
 
 
 def test_the_menu_can_switch_pets_too(overlay):
     """Someone running with --no-panel still needs a way to change animal."""
-    overlay.set_pet("cat")
+    overlay.set_pet("fox")
     menu = overlay.build_menu()
     submenu = next(m for m in menu.findChildren(type(menu)) if m.title() == "Be a...")
     labels = [a.text() for a in submenu.actions()]
-    assert labels == ["Cat", "Parrot"]
+    assert labels == ["Fox", "Otter"]
     assert [a.isChecked() for a in submenu.actions()] == [True, False]
 
-    next(a for a in submenu.actions() if a.text() == "Parrot").trigger()
-    assert overlay.pet_key == "parrot"
+    next(a for a in submenu.actions() if a.text() == "Otter").trigger()
+    assert overlay.pet_key == "otter"
     menu.deleteLater()
 
 
@@ -167,7 +167,7 @@ def test_the_menu_hides_the_switcher_when_there_is_nothing_to_switch_to(tmp_path
     from lappet import assets as asset_mod
 
     asset_mod.ensure_assets(tmp_path)
-    fake_pack(tmp_path, "cat", art=20)
+    fake_pack(tmp_path, "fox", art=20)
     lone = PetOverlay(tmp_path, rng=random.Random(1))
     lone._timer.stop()
     lone._topmost_timer.stop()
@@ -181,7 +181,7 @@ def test_the_menu_hides_the_switcher_when_there_is_nothing_to_switch_to(tmp_path
 
 
 def test_the_props_survive_a_switch(overlay):
-    overlay.set_pet("parrot")
+    overlay.set_pet("otter")
     for prop in ("ball", "bone", "food"):
         assert overlay.sprites.pixmap(prop, C.TOY_SIZE) is not None, prop
 
@@ -204,12 +204,12 @@ def pick(panel, key: str) -> None:
 
 
 def test_the_dropdown_lists_every_installed_pet(panel):
-    assert panel.pet_keys == ["cat", "parrot"]
+    assert panel.pet_keys == ["fox", "otter"]
     assert [panel.pets.itemText(i) for i in range(panel.pets.count())] == [
-        "Cat", "Parrot"
+        "Fox", "Otter"
     ]
     assert [panel.pets.itemData(i) for i in range(panel.pets.count())] == [
-        "cat", "parrot"
+        "fox", "otter"
     ]
 
 
@@ -222,36 +222,36 @@ def test_each_entry_shows_that_animal(panel):
 
 
 def test_choosing_from_the_dropdown_switches_the_pet(panel):
-    pick(panel, "parrot")
-    assert panel.overlay.pet_key == "parrot"
-    pick(panel, "cat")
-    assert panel.overlay.pet_key == "cat"
+    pick(panel, "otter")
+    assert panel.overlay.pet_key == "otter"
+    pick(panel, "fox")
+    assert panel.overlay.pet_key == "fox"
 
 
 def test_the_dropdown_follows_a_change_made_elsewhere(panel):
     """The tray menu can switch pets behind the panel's back."""
-    panel.overlay.set_pet("parrot")
+    panel.overlay.set_pet("otter")
     panel.refresh()
-    assert panel.pets.currentData() == "parrot"
+    assert panel.pets.currentData() == "otter"
 
 
 def test_syncing_the_dropdown_does_not_switch_the_pet_back(panel):
     """A refresh that echoed its own change would fight the tray menu."""
     swaps = []
-    panel.overlay.set_pet("parrot")
+    panel.overlay.set_pet("otter")
     panel.pets.activated.connect(swaps.append)
     panel.refresh()
     assert swaps == []
-    assert panel.overlay.pet_key == "parrot"
+    assert panel.overlay.pet_key == "otter"
 
 
 def test_the_panel_icon_follows_the_pet(panel):
-    pick(panel, "cat")
-    cat = panel.icon.pixmap().toImage()
-    pick(panel, "parrot")
-    parrot = panel.icon.pixmap().toImage()
-    assert not cat.isNull() and not parrot.isNull()
-    assert cat != parrot, "the tab is still showing the old animal"
+    pick(panel, "fox")
+    fox = panel.icon.pixmap().toImage()
+    pick(panel, "otter")
+    otter = panel.icon.pixmap().toImage()
+    assert not fox.isNull() and not otter.isNull()
+    assert fox != otter, "the tab is still showing the old animal"
 
 
 def test_the_dropdown_draws_its_caret(panel):

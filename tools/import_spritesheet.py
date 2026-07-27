@@ -8,7 +8,7 @@ rotation or rescaling, which would blur or distort the pixels.
 Usage::
 
     python tools/import_spritesheet.py --all             # install every pack
-    python tools/import_spritesheet.py cat               # just the one
+    python tools/import_spritesheet.py dog               # just the one
     python tools/import_spritesheet.py --list            # show known packs
     python tools/import_spritesheet.py --restore         # back to built-in art
 
@@ -161,108 +161,7 @@ HUSKY = Pack(
 )
 
 
-# The cat's four legs occupy the bottom four rows of its 15-pixel-tall body.
-CAT_LEG_ROWS = 4
-
-# Shepardskin's cat is packed by hand rather than on a grid: the rows are 17
-# apart but the frames within a row are simply butted up against each other at
-# whatever width each needs, so `ragged` is on and the columns are measured.
-#   0 poses(5)  1 walk(6)  2 run(6)
-CAT = Pack(
-    name="cat",
-    label="Cat",
-    url="https://opengameart.org/content/cat-sprites",
-    sheet="cat_sprite.zip",
-    member="cat sprite/catspritesoriginal.gif",
-    author="Shepardskin",
-    license="CC0 1.0 (public domain)",
-    cell_w=20,   # the widest frame on the sheet
-    cell_h=17,   # row pitch; the bottom row is clipped one pixel short
-    faces_left=True,
-    eye=(95, 160, 48, 255),      # green
-    matte=(164, 117, 160, 255),  # flat mauve backdrop, no alpha channel
-    ragged=True,
-    rows={"0": "standing / sitting poses", "1": "walk", "2": "run"},
-    poses={
-        # Row 0 is five held poses rather than a cycle: three standing (one of
-        # them head-on), one sitting, one with the head down.
-        "idle": [Cell(0, 0), Cell(0, 1), Cell(0, 2), Cell(0, 1)],
-        "walk": [Cell(1, c) for c in range(6)],
-        "run": [Cell(2, c) for c in range(5)],
-        "jump": [Cell(2, c) for c in range(5)],
-        "sit": [Cell(0, 3) for _ in range(4)],
-        # Head down, head down, head up: a chomp, with the behaviour's bob on
-        # top of it.
-        "eat": [Cell(0, 4), Cell(0, 4), Cell(0, 0), Cell(0, 0)],
-        "sniff": [Cell(0, 4), Cell(0, 4), Cell(0, 4), Cell(0, 0)],
-        "sleep": [
-            Cell(0, c, tuck=CAT_LEG_ROWS, close_eyes=True) for c in (0, 2, 0, 2)
-        ],
-        "sad": [Cell(0, 3, recolor="sad"), Cell(0, 3, recolor="sad")],
-        # A cat does not bark, but the pose slot is the same: it looks up and
-        # yowls, which the head-on frame sells.
-        "bark": [Cell(0, 0), Cell(0, 1), Cell(0, 0), Cell(0, 1)],
-        "roll": [
-            Cell(0, 0), Cell(0, 2),
-            Cell(0, 2, flip_v=True), Cell(0, 0, flip_v=True),
-            Cell(0, 1), Cell(0, 0),
-        ],
-        "spin": [
-            Cell(0, 0), Cell(0, 1, flip_h=True),
-            Cell(0, 2), Cell(0, 1, flip_h=True),
-        ],
-    },
-)
-
-
-# A tidy 11x8 grid, and the only sheet of the three already drawn facing right.
-#   0 death(8)  1 idle hop(9)  2 idle stand(8)  3 peck(8)
-#   4 hop(6)    5 take off(11) 6 fly(9)         7 land(7)
-PARROT = Pack(
-    name="parrot",
-    label="Parrot",
-    url="https://opengameart.org/content/bird-2",
-    sheet="bird_v001_blue_and_yellow.png",
-    author="rmazanek",
-    license="CC0 1.0 (public domain)",
-    cell_w=48,
-    cell_h=32,
-    eye=(255, 255, 255, 255),  # the white of the eye; the pupil sits inside it
-    rows={
-        "0": "death", "1": "idle hop", "2": "idle stand", "3": "peck",
-        "4": "hop", "5": "take off", "6": "fly", "7": "land",
-    },
-    poses={
-        "idle": [Cell(2, c) for c in range(4)],
-        # A bird on the ground hops rather than walks, and takes to the air
-        # when it is in a hurry - so `run` is the flap cycle.
-        "walk": [Cell(4, c) for c in range(6)],
-        "run": [Cell(6, c) for c in range(5)],
-        "jump": [Cell(5, c) for c in range(5)],
-        "sniff": [Cell(3, c) for c in range(4)],
-        "eat": [Cell(3, c) for c in range(4, 8)],
-        # The back half of the idle-stand row has the bird settling down.
-        "sit": [Cell(2, c) for c in range(4, 8)],
-        # The idle-stand row bobs: on every second frame the bird is down on
-        # its belly with its legs out of sight, which is already most of a nap.
-        # Sleep takes only those frames, so it rests instead of bobbing.
-        "sleep": [Cell(2, c, close_eyes=True) for c in (2, 3, 6, 7)],
-        "sad": [Cell(2, 4, recolor="sad"), Cell(2, 5, recolor="sad")],
-        # Squawking: the lively head-up half of the idle-hop row.
-        "bark": [Cell(1, c) for c in range(4, 8)],
-        "roll": [
-            Cell(2, 0), Cell(2, 1),
-            Cell(2, 1, flip_v=True), Cell(2, 0, flip_v=True),
-            Cell(2, 2), Cell(2, 3),
-        ],
-        "spin": [
-            Cell(2, 0), Cell(2, 1, flip_h=True),
-            Cell(2, 2), Cell(2, 3, flip_h=True),
-        ],
-    },
-)
-
-PACKS = {p.name: p for p in (HUSKY, CAT, PARROT)}
+PACKS = {p.name: p for p in (HUSKY,)}
 
 
 # ------------------------------------------------------------------ slicing --
@@ -554,15 +453,15 @@ The pet artwork in `assets/packs/` was derived from third-party sprite sheets.
 This file is generated by `tools/import_spritesheet.py` - edit that, not this.
 
 {body}
-CC0 places these works in the public domain, so no attribution is required —
+CC0 places this work in the public domain, so no attribution is required —
 this note is here because crediting the artists is the decent thing to do.
 Being public domain, these packs cannot be made exclusive to anyone: the sheets
 they come from are a free download for everybody. See `NOTICE.md` for how that
 sits alongside the MIT-licensed code and any separately distributed packs.
 
-LapPet needs twelve animations and none of these sheets provides that many, so
-the rest are derived by mirroring, folding away leg rows, closing eyes and
-recolouring. See `tools/import_spritesheet.py`.
+LapPet needs twelve animations and no sheet arrives with that many, so the rest
+are derived by mirroring, folding away leg rows, closing eyes and recolouring.
+See `tools/import_spritesheet.py`.
 
 To go back to the built-in artwork:
 

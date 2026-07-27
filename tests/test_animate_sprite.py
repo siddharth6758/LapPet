@@ -67,14 +67,9 @@ def test_the_eye_is_preferred_over_a_tip_that_crowns_the_head():
     assert anim.guess_eye(creature()) == EYE
 
 
-@pytest.mark.parametrize("pack_name", ["dog", "cat"])
+@pytest.mark.parametrize("pack_name", sorted(imp.PACKS))
 def test_the_eye_guess_agrees_with_the_hand_written_packs(pack_name):
-    """Ground truth: those packs declare their eye colour explicitly.
-
-    The parrot is left out on purpose - its eye is a white ring around a black
-    pupil, and the guess picks the pupil. It still paints shut, which is why
-    the tool prints its guess and takes --eye.
-    """
+    """Ground truth: the sheet-imported packs declare their eye colour."""
     frame = Path("assets") / "packs" / pack_name / "pet_idle_0.png"
     if not frame.exists():
         pytest.skip(f"{pack_name} pack is not installed")
@@ -132,6 +127,53 @@ def test_a_bigger_stride_moves_the_feet_further():
     small = anim.move_legs(base, top, groups, [(1, 0)] * len(groups))
     big = anim.move_legs(base, top, groups, [(3, 0)] * len(groups))
     assert toe(big) > toe(small)
+
+
+def severed_rows(c: Canvas) -> list[int]:
+    """Rows with nothing on them that have drawing both above and below."""
+    rows = rows_with_content(c)
+    return [] if not rows else [
+        y for y in range(rows[0], rows[-1] + 1) if y not in rows
+    ]
+
+
+def test_breathing_does_not_snap_the_pet_in_half_at_the_hip():
+    """Lifting the torso a pixel while the legs stayed planted left the row
+    they came off empty, so a pet standing at rest was drawn severed at the
+    waist. The legs have to stretch up to follow the body."""
+    for i, frame in enumerate(anim.breathe(creature(), 4)):
+        assert not severed_rows(frame), (
+            f"idle[{i}] is cut through at row {severed_rows(frame)}"
+        )
+
+
+def test_no_pose_in_a_whole_pack_is_drawn_severed():
+    """The gap spread: bark rocks the body back the same way, and roll and spin
+    are built out of the idle frames."""
+    for pose, frames in anim.build_pack(creature(), EYE).items():
+        for i, frame in enumerate(frames):
+            assert not severed_rows(frame), (
+                f"{pose}[{i}] is cut through at row {severed_rows(frame)}"
+            )
+
+
+def test_the_stretched_legs_stay_under_the_body_they_hang_from():
+    """Filling the gap with the leg row must not smear it across the frame."""
+    base = creature()
+    top = anim.leg_top(base)
+    lifted = anim.lift_body(base, top, 0, -1)
+    hip = [x for x in range(lifted.w) if lifted.px[top - 1][x][3]]
+    legs = [x for x in range(base.w) if base.px[top][x][3]]
+    assert hip == legs, "the filled row is not the legs carried up"
+
+
+def test_dropping_the_body_is_left_alone():
+    """Only a lift can open a gap - moving down overlaps the legs already."""
+    base = creature()
+    top = anim.leg_top(base)
+    assert anim.lift_body(base, top, 0, 1).px == anim.shift(
+        base, 0, 1, rows=range(0, top)
+    ).px
 
 
 # ------------------------------------------------------------- the postures --
@@ -283,7 +325,7 @@ def padded_creature() -> Canvas:
 
 
 def test_the_leg_count_is_measured_from_the_drawing_not_the_frame():
-    """Counting empty rows below the feet as leg made a sleeping cat a sliver:
+    """Counting empty rows below the feet as leg made a sleeping pet a sliver:
     tucking ate three rows of body along with the legs."""
     padded = padded_creature()
     rows = rows_with_content(padded)

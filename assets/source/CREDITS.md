@@ -21,41 +21,6 @@ Rows in the original sheet:
 | 4 | idle sit |
 | 5 | idle stand |
 
-## Cat — `assets/packs/cat/`
-
-- **Source:** <https://opengameart.org/content/cat-sprites>
-- **File:** `cat_sprite.zip` (20x17 cells)
-- **Author:** Shepardskin
-- **Licence:** CC0 1.0 (public domain)
-
-Rows in the original sheet:
-
-| Row | Animation |
-| --- | --- |
-| 0 | standing / sitting poses |
-| 1 | walk |
-| 2 | run |
-
-## Parrot — `assets/packs/parrot/`
-
-- **Source:** <https://opengameart.org/content/bird-2>
-- **File:** `bird_v001_blue_and_yellow.png` (48x32 cells)
-- **Author:** rmazanek
-- **Licence:** CC0 1.0 (public domain)
-
-Rows in the original sheet:
-
-| Row | Animation |
-| --- | --- |
-| 0 | death |
-| 1 | idle hop |
-| 2 | idle stand |
-| 3 | peck |
-| 4 | hop |
-| 5 | take off |
-| 6 | fly |
-| 7 | land |
-
 CC0 places these works in the public domain, so no attribution is required —
 this note is here because crediting the artists is the decent thing to do.
 Being public domain, these packs cannot be made exclusive to anyone: the sheets

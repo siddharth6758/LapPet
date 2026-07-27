@@ -1,21 +1,18 @@
 Artwork in this folder — licensing
 ==================================
 
-The `dog`, `cat` and `parrot` packs shipped with LapPet are derived from
-public-domain (CC0 1.0) sprite sheets by other artists:
+The `dog` pack shipped with LapPet is derived from a public-domain (CC0 1.0)
+sprite sheet by another artist:
 
     dog     Dog by rmazanek        https://opengameart.org/content/dog-3
-    cat     Cat sprites by         https://opengameart.org/content/cat-sprites
-            Shepardskin
-    parrot  Bird by rmazanek       https://opengameart.org/content/bird-2
 
-CC0 places those works in the public domain. No attribution is required and
-none is being demanded; the credits exist because the drawings are theirs.
+CC0 places that work in the public domain. No attribution is required and none
+is being demanded; the credit exists because the drawings are theirs.
 
-The frames here are transformations of those sheets, not new drawings, so they
-are public domain too. They are free and will stay free.
+The frames here are transformations of that sheet, not new drawings, so they
+are public domain too. The dog is free and will stay free.
 
 Any OTHER folder placed in assets/packs/ carries its own licence, supplied by
-whoever made it. Some may be commercial. Read what came with the pack.
+whoever made it. Some are commercial. Read the LICENSE that came with the pack.
 
 The full picture is in ../../NOTICE.md.
