@@ -368,25 +368,38 @@ def test_the_cap_does_not_spoil_an_ordinary_animal():
     assert anim.leg_top(creature()) == 11
 
 
-def test_a_colour_scattered_over_the_body_is_not_a_plausible_eye():
-    """close_eyes paints out the bounding box of every matching pixel. A colour
-    that also appears down the flank spans most of the sprite, and closing it
-    blanked the animal into a bar - which is what the first generated packs
-    actually looked like."""
+def test_only_the_eye_is_shut_when_the_colour_is_used_elsewhere_too():
+    """The same colour is usually the nose and the outline as well.
+
+    close_eyes used to fill the bounding box of every matching pixel, so a
+    colour that also appeared down the flank spanned the whole sprite and
+    closing it blanked the animal into a bar - which is what the first
+    generated packs actually looked like. Only one mark is shut now.
+    """
     c = creature()
-    for y in (5, 8, 13):
+    for y in (5, 8):
         c.set(4, y, EYE)                    # the same colour, far from the head
-    assert not anim.eye_is_plausible(c, EYE)
+    closed = imp.close_eyes(c, EYE)
+    left = [(x, y) for y in range(c.h) for x in range(c.w) if closed.px[y][x] == EYE]
+    assert len(left) == 2, f"closing one mark took the other two with it: {left}"
 
 
-def test_the_guess_skips_a_colour_that_is_common_off_the_head():
-    """guess_eye only ever looked at the head, so a colour used five times on
-    the face and fifty down the body read as rare."""
+def test_a_colour_only_ever_on_the_outline_is_not_an_eye():
+    """An outline is darker than everything it touches too, and is not a face."""
     c = creature()
+    edge = (200, 30, 30, 255)
     for y in range(4, 11):
-        c.set(3, y, EYE)
-        c.set(5, y, EYE)
-    assert anim.guess_eye(c) != EYE, "a colour used all over the body is not an eye"
+        c.set(2, y, edge)                   # down the left-hand silhouette
+    assert not anim.eye_is_plausible(c, edge)
+    assert imp.close_eyes(c, edge).px == c.px
+
+
+def test_a_marking_too_big_to_be_an_eye_is_left_alone():
+    """A lid is ruled right across whatever gets closed, so a saddle-sized
+    patch has to be refused: closing one drew a stripe along the shiba's back."""
+    c = creature()
+    c.rect(6, 5, 11, 9, EYE)
+    assert not anim.eye_is_plausible(c, EYE)
 
 
 def test_a_real_eye_still_passes_both_checks():
@@ -402,8 +415,7 @@ def test_a_doubtful_eye_leaves_the_sleeping_pose_untouched():
     two are identical, because closing was refused rather than done badly.
     """
     c = creature()
-    for y in (5, 8, 13):
-        c.set(4, y, EYE)
+    c.rect(6, 5, 11, 9, EYE)                # far too big to be an eye
     doubtful = anim.build_pack(c, EYE)["sleep"][0]
     untouched = anim.build_pack(c, None)["sleep"][0]
     assert doubtful.px == untouched.px, "a doubtful eye was painted shut anyway"
@@ -418,11 +430,14 @@ def test_a_believable_eye_is_still_closed():
     assert not any(px == EYE for row in closed.px for px in row)
 
 
-def test_a_wide_flat_eye_box_is_refused():
-    """Two pixels of the same colour at opposite ends of the back give a box
-    that is tiny by area but the full width of the animal. Closing it ruled a
-    dark stripe along the shiba's spine."""
+def test_the_eye_is_found_when_its_colour_is_used_all_over_the_body():
+    """The husky's eye is one pixel of a grey that also shades its flank.
+    Looking for a rare colour found a stray highlight instead, and the dog
+    slept with its eyes wide open."""
     c = creature()
-    c.set(3, 5, EYE)
-    c.set(13, 5, EYE)
-    assert not anim.eye_is_plausible(c, EYE), "a stripe is not an eye"
+    shade = (60, 45, 30, 255)               # darker than the body, used widely
+    for y in range(5, 10):
+        c.set(3, y, shade)
+        c.set(5, y, shade)
+    c.set(12, 6, shade)                     # ...and once, as the eye
+    assert anim.guess_eye(c) == shade

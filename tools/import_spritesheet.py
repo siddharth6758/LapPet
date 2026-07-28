@@ -297,6 +297,37 @@ def extract(sheet: Sheet, cell: Cell) -> Canvas:
     return out
 
 
+def enclosed(cell: Canvas, x: int, y: int) -> bool:
+    """Is this pixel surrounded by other opaque pixels on all four sides?
+
+    The test that separates the inside of a drawing from its edge: an eye is
+    enclosed by the face, a nose or an ear tip has empty space beside it.
+    """
+    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        nx, ny = x + dx, y + dy
+        if not (0 <= nx < cell.w and 0 <= ny < cell.h):
+            return False
+        if not cell.px[ny][nx][3]:
+            return False
+    return True
+
+
+def outline_colour(cell: Canvas) -> tuple[int, int, int, int] | None:
+    """The colour the sprite is drawn round with, taken from its own edge.
+
+    Whatever appears most often on the silhouette boundary *is* the outline.
+    Reading it off the art rather than assuming black means a sprite drawn in
+    dark brown gets hemmed in dark brown.
+    """
+    counts: dict[tuple[int, int, int, int], int] = {}
+    for y in range(cell.h):
+        for x in range(cell.w):
+            px = cell.px[y][x]
+            if px[3] and not enclosed(cell, x, y):
+                counts[px] = counts.get(px, 0) + 1
+    return max(counts, key=lambda c: counts[c]) if counts else None
+
+
 def tuck_legs(cell: Canvas, rows: int) -> Canvas:
     """Fold the bottom ``rows`` away and rest what is left on the ground.
 
@@ -307,6 +338,12 @@ def tuck_legs(cell: Canvas, rows: int) -> Canvas:
     The rows come off the bottom of the *drawing* rather than the bottom of the
     cell, and what is left settles back onto the same ground line. Measuring
     from the cell instead would sink a sprite that does not fill its box.
+
+    Cutting through a drawing leaves a raw edge: the belly ends in whatever
+    colour happened to be there, and the stubs of the outline that used to run
+    down either side of each leg are left behind as dark nicks in the middle of
+    it. So the new bottom row is hemmed in the sprite's own outline colour,
+    which is what the animal's underside would have been drawn in anyway.
     """
     if rows <= 0:
         return cell
@@ -317,23 +354,124 @@ def tuck_legs(cell: Canvas, rows: int) -> Canvas:
     out = Canvas(cell.w, cell.h)
     for y in range(max(0, ground - rows + 1)):
         out.px[y + rows] = list(cell.px[y])
+
+    ink = outline_colour(cell)
+    if ink is not None:
+        for x in range(cell.w):
+            if out.px[ground][x][3]:
+                out.px[ground][x] = ink
     return out
+
+
+# The most pixels a mark can have and still be an eye rather than a marking.
+# A lid is ruled right across whatever is closed, so this is the difference
+# between shutting an eye and drawing a stripe down the animal.
+EYE_PIXELS = 6
+
+# An eye is drawn flat - a pupil, at most with a lid or a ring under it. Three
+# shades in a row is a gradient, which means shading rather than a mark, and
+# the husky's cheek has one that outscored its actual eye.
+EYE_COLOURS = 2
+
+# What a shut eye is drawn in. Near-black rather than black so it reads as a
+# lash line on a pale face without matching the outline exactly.
+LID = (30, 30, 30, 255)
+
+
+def luminance(px: tuple[int, int, int, int]) -> float:
+    return 0.299 * px[0] + 0.587 * px[1] + 0.114 * px[2]
+
+
+def eye_marks(
+    cell: Canvas, seeds: list[tuple[int, int]] | None = None
+) -> list[tuple[float, list[tuple[int, int]]]]:
+    """Every small mark drawn *on* the animal, clearest first.
+
+    A mark is a handful of pixels, all inside the silhouette, every one of them
+    darker than everything they touch. That is what an eye is, and - usefully -
+    what an eye is even when it is painted in a colour the sprite also uses to
+    shade its flank, which is where looking for a rare colour gave up.
+
+    Each mark is grown from a seed pixel outwards over anything no lighter than
+    the seed, so an eye drawn as a black pupil above a dark brown lower lid
+    comes back as one mark rather than two. The score is how much lighter the
+    ring around it is: a mark that stands out cleanly scores high, and one
+    sitting in a gradient of shading barely scores at all.
+
+    Marks that reach the outline are dropped. The outline is darker than
+    everything too, and it is not a face.
+
+    Pale marks are looked for only when there are no dark ones anywhere. A cat
+    drawn black with yellow eyes needs them; on any other animal every catchlight
+    and highlight would outscore the eye it belongs to.
+    """
+    if seeds is None:
+        seeds = [(x, y) for y in range(cell.h) for x in range(cell.w)
+                 if cell.px[y][x][3]]
+    return _marks(cell, seeds, darker=True) or _marks(cell, seeds, darker=False)
+
+
+def _marks(
+    cell: Canvas, seeds: list[tuple[int, int]], darker: bool
+) -> list[tuple[float, list[tuple[int, int]]]]:
+    found: dict[frozenset[tuple[int, int]], float] = {}
+    for sx, sy in seeds:
+        if not enclosed(cell, sx, sy):
+            continue
+        limit = luminance(cell.px[sy][sx])
+        blob, stack, seen = [], [(sx, sy)], {(sx, sy)}
+        ring: set[tuple[int, int, int, int]] = set()
+        shades: set[tuple[int, int, int, int]] = set()
+        while stack:
+            cx, cy = stack.pop()
+            shades.add(cell.px[cy][cx])
+            if (not enclosed(cell, cx, cy) or len(blob) >= EYE_PIXELS
+                    or len(shades) > EYE_COLOURS):
+                blob = []
+                break
+            blob.append((cx, cy))
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nx, ny = cx + dx, cy + dy
+                if (nx, ny) in seen:
+                    continue
+                seen.add((nx, ny))
+                px = cell.px[ny][nx]
+                joins = luminance(px) <= limit if darker else luminance(px) >= limit
+                if px[3] and joins:
+                    stack.append((nx, ny))
+                else:
+                    ring.add(px)
+        if not blob or not ring:
+            continue
+        edge = [luminance(px) for px in ring]
+        score = min(edge) - limit if darker else limit - max(edge)
+        if score > 0:
+            found[frozenset(blob)] = score
+    return sorted(((s, sorted(b)) for b, s in found.items()),
+                  key=lambda m: -m[0])
 
 
 def close_eyes(cell: Canvas, eye: tuple[int, int, int, int]) -> Canvas:
     """Paint the eye shut: fill it with the surrounding fur, then draw a lid.
 
-    The whole bounding box of the eye colour is painted over rather than only
-    the matching pixels, because an eye is usually drawn in two colours - a
-    pupil sitting inside a ring - and leaving the pupil behind would just look
-    like a smaller open eye.
+    Only the clearest mark drawn in this colour is closed, not every pixel of
+    it. An animal seen from the side has one eye, and the black it is drawn in
+    is usually the black of its nose and its outline as well - closing all of
+    them at once ruled a lid clean across the muzzle.
+
+    The whole bounding box of the mark is painted over rather than only the
+    matching pixels, because an eye is usually drawn in two colours - a pupil
+    sitting inside a ring - and leaving the pupil behind would just look like a
+    smaller open eye.
     """
-    spots = [
-        (x, y)
-        for y in range(cell.h)
-        for x in range(cell.w)
-        if cell.px[y][x] == eye
+    marks = [
+        (score, blob) for score, blob in eye_marks(cell)
+        if any(cell.px[y][x] == eye for x, y in blob)
     ]
+    return _shut(cell, marks[0][1]) if marks else cell
+
+
+def _shut(cell: Canvas, spots: list[tuple[int, int]]) -> Canvas:
     if not spots:
         return cell
 
@@ -353,9 +491,14 @@ def close_eyes(cell: Canvas, eye: tuple[int, int, int, int]) -> Canvas:
             if out.px[y][x][3]:
                 out.px[y][x] = above
 
+    # The lid reaches a pixel past the eye on each side. A shut eye is a short
+    # dash on the face, and one exactly the width of the eye it replaced is the
+    # same mark in a different colour: a one-pixel eye came out as a one-pixel
+    # dot, which is what left the husky and the parrot looking wide awake.
     lid_y = (y0 + y1) // 2
-    for x in range(x0, x1 + 1):
-        out.px[lid_y][x] = (30, 30, 30, 255)
+    for x in range(max(0, x0 - 1), min(cell.w, x1 + 2)):
+        if enclosed(cell, x, lid_y):
+            out.px[lid_y][x] = LID
     return out
 
 

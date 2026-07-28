@@ -13,7 +13,7 @@ from pathlib import Path
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
-from . import assets, config as C
+from . import assets, config as C, store
 from .overlay import PetOverlay
 from .panel import ControlPanel
 
@@ -79,7 +79,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument(
         "--pet",
         default=None,
-        help="which sprite pack to start with, e.g. dog",
+        help="which sprite pack to start with, e.g. cascaw",
+    )
+    p.add_argument(
+        "--unlock",
+        metavar="PACK",
+        action="append",
+        default=[],
+        help="record a paid pack as bought, e.g. --unlock shiba (repeatable)",
     )
     p.add_argument("--debug", action="store_true", help="show the state overlay")
     p.add_argument("--seed", type=int, default=None, help="seed the behaviour RNG")
@@ -99,6 +106,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="quit after N seconds (used by the smoke tests)",
     )
     return p.parse_args(argv)
+
+
+def apply_unlocks(asset_dir: Path, keys: list[str]) -> None:
+    """Record packs bought elsewhere, then carry on and start normally."""
+    for key in keys:
+        if not store.is_paid(key):
+            print(f"{key} is not a paid pack — nothing to unlock.", file=sys.stderr)
+        elif store.unlock(asset_dir, key):
+            print(f"Unlocked {key}.", file=sys.stderr)
+        else:
+            print(f"{key} was already unlocked.", file=sys.stderr)
 
 
 def build_tray(overlay: PetOverlay, app: QApplication) -> QSystemTrayIcon | None:
@@ -132,12 +150,19 @@ def main(argv: list[str] | None = None) -> int:
     app.setQuitOnLastWindowClosed(False)
 
     asset_dir = assets.ensure_assets(args.assets)
+    apply_unlocks(asset_dir, args.unlock)
     rng = random.Random(args.seed)
 
     overlay = PetOverlay(
         asset_dir, time_scale=args.time_scale, debug=args.debug, rng=rng
     )
     overlay.quit_requested.connect(app.quit)
+    if args.pet and not store.is_unlocked(asset_dir, args.pet):
+        print(
+            f"{args.pet} is a paid pack ({store.price(args.pet)}) and is not "
+            f"unlocked here — starting on the free pet instead.",
+            file=sys.stderr,
+        )
     overlay.set_pet(args.pet)
     overlay.show()
 

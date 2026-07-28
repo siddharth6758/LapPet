@@ -21,15 +21,15 @@ Rows in the original sheet:
 | 4 | idle sit |
 | 5 | idle stand |
 
-CC0 places these works in the public domain, so no attribution is required —
+CC0 places this work in the public domain, so no attribution is required —
 this note is here because crediting the artists is the decent thing to do.
 Being public domain, these packs cannot be made exclusive to anyone: the sheets
 they come from are a free download for everybody. See `NOTICE.md` for how that
 sits alongside the MIT-licensed code and any separately distributed packs.
 
-LapPet needs twelve animations and none of these sheets provides that many, so
-the rest are derived by mirroring, folding away leg rows, closing eyes and
-recolouring. See `tools/import_spritesheet.py`.
+LapPet needs twelve animations and no sheet arrives with that many, so the rest
+are derived by mirroring, folding away leg rows, closing eyes and recolouring.
+See `tools/import_spritesheet.py`.
 
 To go back to the built-in artwork:
 

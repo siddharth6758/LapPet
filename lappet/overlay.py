@@ -12,12 +12,13 @@ import random
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QPoint, QRectF, Qt, QTimer, Signal
+from PySide6.QtCore import QPoint, QRectF, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import (
     QAction,
     QActionGroup,
     QColor,
     QCursor,
+    QDesktopServices,
     QFont,
     QGuiApplication,
     QIcon,
@@ -25,13 +26,14 @@ from PySide6.QtGui import (
     QPixmap,
     QRegion,
 )
-from PySide6.QtWidgets import QMenu, QWidget
+from PySide6.QtWidgets import QMenu, QMessageBox, QWidget
 
 from . import animation
 from . import config as C
 from . import petpacks
 from . import platform_support as plat
 from . import sprites
+from . import store
 from .behavior import Behavior, Mode, Toy, World
 from .state import PetState
 
@@ -154,6 +156,37 @@ class PetOverlay(QWidget):
         self._mask_region = None  # the hitbox is sized from the pet
         self.update()
         return True
+
+    def choose_pet(self, key: str) -> bool:
+        """Wear a pet, or ask to be paid for it. What a click on one means.
+
+        :meth:`set_pet` is the plain swap and refuses a locked pack silently,
+        because it is also what the command line and the startup path go
+        through. This is the version with a person in front of it.
+        """
+        if store.is_unlocked(self.asset_dir, key):
+            return self.set_pet(key)
+        self.offer_to_sell(key)
+        return False
+
+    def offer_to_sell(self, key: str) -> None:
+        """Explain that this one is paid for, and where to go and pay."""
+        label = next(
+            (c.label for c in self.pet_choices() if c.key == key), key.title()
+        )
+        box = QMessageBox(self)
+        box.setWindowTitle("LapPet")
+        box.setIcon(QMessageBox.Information)
+        box.setText(f"{label} is a paid pet.")
+        box.setInformativeText(
+            f"{label} costs {store.price(key)}. Buying it unlocks the pack for "
+            f"this computer; the free pet carries on working either way."
+        )
+        buy = box.addButton("Buy…", QMessageBox.AcceptRole)
+        box.addButton("Not now", QMessageBox.RejectRole)
+        box.exec()
+        if box.clickedButton() is buy:
+            QDesktopServices.openUrl(QUrl(store.BUY_URL))
 
     def pet_choices(self) -> list[petpacks.PetChoice]:
         return petpacks.installed(self.asset_dir)
@@ -593,10 +626,10 @@ class PetOverlay(QWidget):
             pets = menu.addMenu("Be a...")
             pet_group = QActionGroup(pets)
             for choice in choices:
-                act = QAction(choice.label, pet_group)
+                act = QAction(choice.offer(), pet_group)
                 act.setCheckable(True)
                 act.setChecked(choice.key == self.pet_key)
-                act.triggered.connect(lambda _c, k=choice.key: self.set_pet(k))
+                act.triggered.connect(lambda _c, k=choice.key: self.choose_pet(k))
                 pets.addAction(act)
 
         menu.addSeparator()

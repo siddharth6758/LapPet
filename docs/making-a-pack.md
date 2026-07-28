@@ -124,8 +124,9 @@ pixels the original already had, so the palette and pixel grid survive intact.
 
 If you have a sheet, `tools/import_spritesheet.py` will slice it and *derive*
 the poses the sheet does not have, using operations that are lossless on pixel
-art — mirroring, deleting leg rows, recolouring. The bundled dog's sheet
-supplies five of the twelve animations; the importer derives the rest.
+art — mirroring, deleting leg rows, closing eyes, recolouring. The sheet the
+`dog` pack is built from supplies five of the twelve animations; the importer
+derives the rest.
 
 Add a `Pack` to that file describing the cell size and which cell feeds each
 pose frame, then:

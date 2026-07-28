@@ -14,7 +14,7 @@ import pytest  # noqa: E402
 
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from lappet import assets, config as C, petpacks  # noqa: E402
+from lappet import assets, config as C, petpacks, store  # noqa: E402
 from lappet.animation import ANIMS, frame_count, sprite_name  # noqa: E402
 from lappet.overlay import PetOverlay  # noqa: E402
 from lappet.panel import ControlPanel  # noqa: E402
@@ -85,6 +85,48 @@ def test_with_no_packs_at_all_there_is_no_default(tmp_path):
     assets.ensure_assets(tmp_path)
     assert petpacks.default_key(tmp_path) is None
     assert petpacks.resolve_key(tmp_path, "fox") is None
+
+
+# ---------------------------------------------------------- the paid packs --
+@pytest.fixture
+def shop(tmp_path) -> Path:
+    """A free pet and a paid one, in an asset folder of their own.
+
+    Nested inside tmp_path because the licence file sits *beside* the asset
+    folder, and one test's purchases must not turn up in the next.
+    """
+    root = tmp_path / "home" / "assets"
+    assets.ensure_assets(root)
+    fake_pack(root, "cascaw", art=36, colour=(60, 170, 70, 255))
+    fake_pack(root, "shiba", art=43, colour=(230, 150, 70, 255))
+    return root
+
+
+def test_a_paid_pack_is_listed_but_marked_locked(shop):
+    """Hiding it would be worse: a pet nobody can see is a pet nobody buys."""
+    choices = {c.key: c for c in petpacks.installed(shop)}
+    assert set(choices) == {"cascaw", "shiba"}
+    assert choices["shiba"].locked and choices["shiba"].paid
+    assert not choices["cascaw"].paid and not choices["cascaw"].locked
+
+
+def test_a_locked_pack_is_offered_with_its_price_on_it(shop):
+    choices = {c.key: c for c in petpacks.installed(shop)}
+    assert choices["shiba"].offer() == f"Shiba — {store.price('shiba')}"
+    assert choices["cascaw"].offer() == "Cascaw", "the free pet has no price tag"
+
+
+def test_the_app_never_opens_on_a_pack_that_has_not_been_paid_for(shop):
+    assert petpacks.default_key(shop) == "cascaw"
+    assert [c.key for c in petpacks.available(shop)] == ["cascaw"]
+    assert petpacks.resolve_key(shop, "shiba") == "cascaw", "--pet shiba got in free"
+
+
+def test_buying_one_makes_it_selectable(shop):
+    store.unlock(shop, "shiba")
+    assert petpacks.resolve_key(shop, "shiba") == "shiba"
+    assert [c.key for c in petpacks.available(shop)] == ["cascaw", "shiba"]
+    assert petpacks.installed(shop)[1].offer() == "Shiba", "still wearing a price tag"
 
 
 # ------------------------------------------------------------- the lookups --
@@ -294,6 +336,80 @@ def test_minimising_hides_the_dropdown_too(panel):
     assert not panel.pets.isVisible()
     panel.buttons["collapse"].click()
     assert panel.pets.isVisible()
+
+
+# ----------------------------------------------------------------- the gate --
+@pytest.fixture
+def shopfront(qapp, shop):
+    """An overlay and panel over the free/paid asset folder, with the payment
+    prompt captured rather than shown - a modal dialog would hang the run."""
+    o = PetOverlay(shop, rng=random.Random(5))
+    o._timer.stop()
+    o._topmost_timer.stop()
+    asked: list[str] = []
+    o.offer_to_sell = asked.append          # type: ignore[method-assign]
+    p = ControlPanel(o)
+    yield o, p, asked
+    p._refresh_timer.stop()
+    p.close()
+    p.deleteLater()
+    o.close()
+    o.deleteLater()
+
+
+def test_picking_a_paid_pet_asks_for_payment_instead_of_switching(shopfront):
+    overlay, panel, asked = shopfront
+    overlay.set_pet("cascaw")
+    pick(panel, "shiba")
+    assert asked == ["shiba"], "no prompt when a locked pet was chosen"
+    assert overlay.pet_key == "cascaw", "a locked pet was worn anyway"
+
+
+def test_the_dropdown_snaps_back_after_a_refused_swap(shopfront):
+    """Left showing a pet that is not on screen, it reads as one that failed."""
+    overlay, panel, _asked = shopfront
+    overlay.set_pet("cascaw")
+    pick(panel, "shiba")
+    assert panel.pets.currentData() == "cascaw"
+
+
+def test_the_dropdown_clears_itself_when_no_pet_is_worn(shopfront):
+    """Before a pack is chosen there is nothing on screen to name, and a box
+    left reading "Shiba" looks like a Shiba that failed to load."""
+    overlay, panel, _asked = shopfront
+    assert overlay.pet_key is None
+    pick(panel, "shiba")
+    assert panel.pets.currentIndex() == -1
+
+
+def test_the_dropdown_puts_the_price_on_the_locked_entry(shopfront):
+    _overlay, panel, _asked = shopfront
+    texts = [panel.pets.itemText(i) for i in range(panel.pets.count())]
+    assert texts == ["Cascaw", f"Shiba — {store.price('shiba')}"]
+
+
+def test_paying_for_it_lets_it_be_worn(shopfront):
+    overlay, panel, asked = shopfront
+    overlay.set_pet("cascaw")
+    store.unlock(overlay.asset_dir, "shiba")
+    assert overlay.choose_pet("shiba")
+    assert overlay.pet_key == "shiba"
+    assert asked == [], "asked for payment for a pack already bought"
+
+
+def test_the_menu_gates_the_paid_pets_too(shopfront):
+    """Someone running with --no-panel must not get in round the back."""
+    overlay, _panel, asked = shopfront
+    overlay.set_pet("cascaw")
+    menu = overlay.build_menu()
+    submenu = next(m for m in menu.findChildren(type(menu)) if m.title() == "Be a...")
+    assert [a.text() for a in submenu.actions()] == [
+        "Cascaw", f"Shiba — {store.price('shiba')}"
+    ]
+    next(a for a in submenu.actions() if a.text().startswith("Shiba")).trigger()
+    assert asked == ["shiba"]
+    assert overlay.pet_key == "cascaw"
+    menu.deleteLater()
 
 
 def test_with_no_packs_there_is_no_dropdown_and_no_stray_divider(tmp_path, qapp):

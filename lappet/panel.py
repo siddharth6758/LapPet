@@ -25,6 +25,7 @@ QWIDGETSIZE_MAX = (1 << 24) - 1
 from . import animation
 from . import config as C
 from . import platform_support as plat
+from . import store
 
 # Palette, picked to sit with the pet's own colours.
 BG = "#1E2130"
@@ -296,16 +297,39 @@ class ControlPanel(QWidget):
         box.setIconSize(QSize(20, 20))
         for choice in choices:
             pixmap = self.overlay.pet_icon(choice.key)
-            box.addItem(QIcon(pixmap) if pixmap else QIcon(), choice.label, choice.key)
+            box.addItem(QIcon(pixmap) if pixmap else QIcon(), choice.offer(), choice.key)
+            if choice.locked:
+                box.setItemData(
+                    box.count() - 1,
+                    f"{choice.label} is a paid pet — {store.price(choice.key)}",
+                    Qt.ToolTipRole,
+                )
         box.activated.connect(self._choose_pet)
         self.pets = box
         return [box]
 
     def _choose_pet(self, index: int) -> None:
-        self.overlay.set_pet(self.pets.itemData(index))
+        if not self.overlay.choose_pet(self.pets.itemData(index)):
+            # Refused: a paid pet, or the one already on screen. Either way the
+            # box has to go back to whatever is actually out there, or it sits
+            # naming a pet that is not, which reads as one that failed to load.
+            self._show_pet(self.overlay.pet_key)
         self.icon.clear()  # the cached tab icon is the old animal
         self.refresh()
         self.wake()
+
+    def _show_pet(self, key: str | None) -> None:
+        """Point the dropdown at `key` without re-firing the swap.
+
+        The pet may have been changed from the tray menu, or not changed at
+        all; echoing either back would be a pointless second swap.
+        """
+        index = self.pet_keys.index(key) if key in self.pet_keys else -1
+        if index == self.pets.currentIndex():
+            return
+        blocked = self.pets.blockSignals(True)
+        self.pets.setCurrentIndex(index)
+        self.pets.blockSignals(blocked)
 
     def _care(self) -> list[QWidget]:
         return [
@@ -439,14 +463,8 @@ class ControlPanel(QWidget):
         self.buttons["bone"].setChecked("bone" in self.overlay.toys)
         self.buttons["debug"].setChecked(self.overlay.debug)
 
-        if self.pets is not None and self.overlay.pet_key in self.pet_keys:
-            index = self.pet_keys.index(self.overlay.pet_key)
-            if index != self.pets.currentIndex():
-                # Set without re-firing: the pet may have been changed from the
-                # tray menu, and echoing that back would be a pointless swap.
-                blocked = self.pets.blockSignals(True)
-                self.pets.setCurrentIndex(index)
-                self.pets.blockSignals(blocked)
+        if self.pets is not None:
+            self._show_pet(self.overlay.pet_key)
 
         if self.icon.pixmap() is None or self.icon.pixmap().isNull():
             pm = self.overlay.sprites.pixmap(
