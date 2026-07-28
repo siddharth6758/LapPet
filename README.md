@@ -7,7 +7,10 @@ the pet *isn't*, your clicks pass straight through to whatever is underneath.
 
 Built with **Python + PySide6 (Qt 6)**. Nothing to compile.
 
-![Cascaw the parrot: standing, running, sulking, asleep](docs/pets.png)
+![The five pets, side on: Cascaw the parrot, the dog, the husky, the shiba and the tabby](docs/pets.png)
+
+*Cascaw · Dog · Husky · Shiba · Tabby — at the sizes the app really draws them.
+Cascaw is free and ships with LapPet; the other four are sold separately.*
 
 ---
 
